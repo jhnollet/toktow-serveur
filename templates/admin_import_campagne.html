@@ -1,0 +1,602 @@
+{% extends "base.html" %}
+{% block title %}Import Campagne — TOKTOW{% endblock %}
+{% block screen_name %}IMPORT CAMPAGNE{% endblock %}
+
+{% block content %}
+<style>
+.ic-wrap { max-width: 1200px; margin: 30px auto; padding: 0 16px; }
+.ic-title { font-size: 22px; font-weight: 800; color: #185FA5; margin-bottom: 20px; }
+
+.ic-card { background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.08); padding: 22px 26px; margin-bottom: 20px; }
+.ic-card-title { font-size: 14px; font-weight: 700; color: #555; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 14px; }
+
+.ic-select { width: 100%; padding: 10px 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; }
+
+/* Filtres 3 colonnes */
+.ic-filters { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+@media(max-width:900px){ .ic-filters { grid-template-columns: 1fr 1fr; } }
+@media(max-width:600px){ .ic-filters { grid-template-columns: 1fr; } }
+
+.ic-filter-box { border: 1px solid #e0e0e0; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+.ic-filter-header { background: #f5f7fa; padding: 10px 14px; font-weight: 700; font-size: 13px; color: #333; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+.ic-filter-search { width: 100%; padding: 8px 12px; border: none; border-bottom: 1px solid #e0e0e0; font-size: 13px; outline: none; box-sizing: border-box; flex-shrink: 0; }
+.ic-filter-list { height: 320px; overflow-y: auto; flex: 1; }
+.ic-filter-item { display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-bottom: 1px solid #f0f0f0; cursor: pointer; font-size: 13px; transition: background .1s; user-select: none; }
+.ic-filter-item:hover { background: #f0f6ff; }
+.ic-filter-item.checked { background: #e8f0fe; }
+.ic-filter-count { font-size: 11px; color: #888; font-weight: 600; white-space: nowrap; }
+.ic-filter-actions { padding: 8px 14px; display: flex; gap: 8px; border-bottom: 1px solid #e0e0e0; flex-shrink: 0; flex-wrap: wrap; }
+.btn-sel-all, .btn-sel-none { font-size: 11px; padding: 3px 10px; border: 1px solid #ccc; border-radius: 5px; background: #fff; cursor: pointer; }
+.btn-sel-all:hover { background: #185FA5; color: #fff; border-color: #185FA5; }
+.btn-sel-none:hover { background: #e74c3c; color: #fff; border-color: #e74c3c; }
+
+/* Genres */
+.ic-genre-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 14px; border-bottom: 1px solid #f0f0f0; cursor: pointer; transition: background .1s; user-select: none; }
+.ic-genre-row:hover { background: #f0f6ff; }
+.ic-genre-name { font-size: 13px; font-weight: 600; color: #222; }
+.ic-genre-stats { font-size: 11px; color: #888; text-align: right; }
+.ic-genre-sel { font-weight: 700; color: #185FA5; }
+.btn-back-genre { font-size: 11px; padding: 3px 10px; border: 1px solid #185FA5; border-radius: 5px; background: #fff; color: #185FA5; cursor: pointer; }
+.btn-back-genre:hover { background: #185FA5; color: #fff; }
+
+/* CP search hint */
+.ic-cp-hint { font-size: 11px; color: #185FA5; padding: 4px 14px; background: #f0f6ff; border-bottom: 1px solid #e0e0e0; display: none; }
+
+/* Note min */
+.ic-note-row { display: flex; align-items: center; gap: 14px; }
+.ic-range { width: 200px; }
+.ic-note-val { font-size: 18px; font-weight: 800; color: #185FA5; min-width: 50px; }
+
+/* Preview */
+.ic-preview { display: flex; align-items: center; gap: 16px; padding: 16px 20px; background: #f0f6ff; border-radius: 10px; margin-bottom: 20px; }
+.ic-count-big { font-size: 40px; font-weight: 900; color: #185FA5; line-height: 1; }
+.ic-count-label { font-size: 13px; color: #555; }
+.ic-count-updating { opacity: 0.5; }
+
+/* Campagne form */
+.ic-form-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.ic-field { display: flex; flex-direction: column; gap: 5px; }
+.ic-field label { font-size: 12px; font-weight: 700; color: #555; }
+.ic-input { padding: 9px 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; }
+.ic-input-lg { width: 320px; }
+.ic-input-sm { width: 120px; }
+
+.btn-creer { padding: 12px 32px; background: #185FA5; color: #fff; border: none; border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer; transition: background .2s; }
+.btn-creer:hover { background: #0f4a85; }
+.btn-creer:disabled { background: #aaa; cursor: not-allowed; }
+
+.ic-result { padding: 16px 20px; border-radius: 10px; font-weight: 600; font-size: 15px; display: none; }
+.ic-result.ok { background: #d4edda; color: #155724; }
+.ic-result.err { background: #f8d7da; color: #721c24; }
+
+.loading-msg { color: #888; font-style: italic; font-size: 13px; }
+</style>
+
+<div class="ic-wrap">
+    <div class="ic-title">📥 Import & Création de Campagne</div>
+
+    <!-- Sélection fichier -->
+    <div class="ic-card">
+        <div class="ic-card-title">1. Fichier source</div>
+        <select class="ic-select" id="sel-fichier" onchange="onFichierChange()">
+            <option value="">— Choisir un fichier XLSX —</option>
+            {% for f in fichiers %}
+            <option value="{{ f }}">{{ f }}</option>
+            {% endfor %}
+        </select>
+        <div id="fichier-info" class="loading-msg" style="margin-top:8px;"></div>
+    </div>
+
+    <!-- Filtres -->
+    <div id="section-filtres" style="display:none">
+
+        <!-- Barre globale -->
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
+            <button class="btn-sel-all" style="font-size:13px;padding:6px 16px;" onclick="selectAllGlobal()">✅ Tout cocher</button>
+            <button class="btn-sel-none" style="font-size:13px;padding:6px 16px;" onclick="selectNoneGlobal()">☐ Tout décocher</button>
+            <div onclick="doPreview()" title="Cliquer pour mettre à jour" style="margin-left:auto;background:#185FA5;color:#fff;border-radius:8px;padding:6px 18px;font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px;cursor:pointer;">
+                <span style="font-size:11px;opacity:.8;">ADRESSES DISPO</span>
+                <span id="preview-count-top">—</span>
+                <span style="font-size:13px;opacity:.7;">🔄</span>
+            </div>
+        </div>
+
+        <div class="ic-filters">
+
+            <!-- Activités / Genres -->
+            <div class="ic-filter-box">
+                <div class="ic-filter-header">
+                    <span id="act-header-label">Type d'activité</span>
+                    <span id="count-activites" class="ic-filter-count">0 sélectionnée(s)</span>
+                </div>
+                <div class="ic-filter-actions">
+                    <button class="btn-sel-all" onclick="selectAll('activites')">Tout</button>
+                    <button class="btn-sel-none" onclick="selectNone('activites')">Aucun</button>
+                    <button id="btn-back-genre" class="btn-back-genre" onclick="backToAllGenres()" style="display:none">← Genres</button>
+                </div>
+                <div class="ic-filter-list" id="list-activites"></div>
+            </div>
+
+            <!-- Villes -->
+            <div class="ic-filter-box">
+                <div class="ic-filter-header">
+                    <span>Entité / Ville</span>
+                    <span id="count-villes" class="ic-filter-count">0 sélectionnée(s)</span>
+                </div>
+                <div class="ic-filter-actions">
+                    <button class="btn-sel-all" onclick="selectAll('villes')">Tout</button>
+                    <button class="btn-sel-none" onclick="selectNone('villes')">Aucun</button>
+                </div>
+                <input type="text" class="ic-filter-search" id="ville-search" placeholder="🔍 Rechercher une ville..." oninput="filterVilles(this.value)">
+                <div class="ic-filter-list" id="list-villes"></div>
+            </div>
+
+            <!-- Codes postaux -->
+            <div class="ic-filter-box">
+                <div class="ic-filter-header">
+                    <span>Code postal</span>
+                    <span id="count-codes" class="ic-filter-count">0 sélectionnés</span>
+                </div>
+                <div class="ic-filter-actions">
+                    <button class="btn-sel-all" onclick="selectAll('codes')">Tout</button>
+                    <button class="btn-sel-none" onclick="selectNone('codes')">Aucun</button>
+                </div>
+                <input type="text" class="ic-filter-search" id="cp-search" placeholder="🔍 Taper un préfixe ex: 6 ou 60..." oninput="onCpSearch(this.value)">
+                <div id="cp-hint" class="ic-cp-hint"></div>
+                <div class="ic-filter-list" id="list-codes"></div>
+            </div>
+
+        </div>
+
+        <!-- Note minimum -->
+        <div class="ic-card">
+            <div class="ic-card-title">Note Google minimum</div>
+            <div class="ic-note-row">
+                <input type="range" class="ic-range" id="note-min" min="0" max="5" step="0.1" value="0" oninput="onNoteChange()">
+                <div class="ic-note-val" id="note-val">Toutes</div>
+            </div>
+        </div>
+
+        <!-- Preview -->
+        <div class="ic-preview">
+            <div class="ic-count-big" id="preview-count">—</div>
+            <div>
+                <div class="ic-count-label">prospects correspondent à vos filtres</div>
+                <div id="preview-status" class="loading-msg"></div>
+            </div>
+        </div>
+
+        <!-- Nom campagne -->
+        <div class="ic-card">
+            <div class="ic-card-title">2. Paramètres de la campagne</div>
+            <div class="ic-form-row">
+                <div class="ic-field">
+                    <label>Nom de la campagne *</label>
+                    <input type="text" class="ic-input ic-input-lg" id="nom-campagne" placeholder="Ex: HAINAUT Coiffure Charleroi">
+                </div>
+                <div class="ic-field">
+                    <label>Fiches / jour</label>
+                    <input type="number" class="ic-input ic-input-sm" id="fiches-jour" value="30" min="1" max="500">
+                </div>
+            </div>
+            <div class="ic-field" style="margin-bottom:18px;">
+                <label>Description (optionnel)</label>
+                <input type="text" class="ic-input" style="width:480px;max-width:100%;" id="desc-campagne" placeholder="Description courte">
+            </div>
+            <button class="btn-creer" id="btn-creer" onclick="creerCampagne()" disabled>
+                🚀 Créer la campagne
+            </button>
+        </div>
+
+        <div class="ic-result" id="ic-result"></div>
+    </div>
+</div>
+
+<script>
+let DATA = { activites: [], genres: [], villes: [], codes: [], cp_to_villes: {}, ville_to_cps: {} };
+let SEL = { activites: new Set(), villes: new Set(), codes: new Set() };
+let activeGenre = null;
+let previewTimer = null;
+let currentFichier = "";
+
+// ═══ CHARGEMENT FICHIER ═══
+
+async function onFichierChange() {
+    currentFichier = document.getElementById('sel-fichier').value;
+    if (!currentFichier) {
+        document.getElementById('section-filtres').style.display = 'none';
+        document.getElementById('fichier-info').textContent = '';
+        return;
+    }
+    document.getElementById('fichier-info').textContent = 'Chargement…';
+    document.getElementById('section-filtres').style.display = 'none';
+
+    const resp = await fetch('/admin/import-campagne/analyse', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({fichier: currentFichier})
+    });
+    const data = await resp.json();
+    if (data.error) { document.getElementById('fichier-info').textContent = '⚠ ' + data.error; return; }
+
+    DATA = {
+        activites: data.activites || [],
+        genres:    data.genres    || [],
+        villes:    data.villes    || [],
+        codes:     data.codes     || [],
+        cp_to_villes: data.cp_to_villes || {},
+        ville_to_cps: data.ville_to_cps || {},
+    };
+
+    document.getElementById('fichier-info').textContent =
+        `${data.total.toLocaleString('fr')} prospects — ${data.activites.length} activités / ${data.genres.length} genres, ${data.villes.length} villes, ${data.codes.length} CPs`;
+
+    SEL.activites = new Set(DATA.activites.map(a => a.nom));
+    SEL.villes    = new Set(DATA.villes.map(v => v.nom));
+    SEL.codes     = new Set(DATA.codes.map(c => c.nom));
+    activeGenre   = null;
+
+    document.getElementById('cp-search').value    = '';
+    document.getElementById('ville-search').value = '';
+    document.getElementById('cp-hint').style.display = 'none';
+
+    renderActivites();
+    renderList('villes');
+    renderList('codes');
+    document.getElementById('section-filtres').style.display = 'block';
+    updateCounts();
+    schedulePreview();
+}
+
+// ═══ RENDER ═══
+
+function getActCount(actNom) {
+    if (!DATA.cp_act_count || SEL.codes.size === DATA.codes.length) {
+        const act = DATA.activites.find(a => a.nom === actNom);
+        return act ? act.count : 0;
+    }
+    let total = 0;
+    for (const cp of SEL.codes) {
+        total += (DATA.cp_act_count[cp] && DATA.cp_act_count[cp][actNom]) || 0;
+    }
+    return total;
+}
+
+function renderActivites() {
+    const container   = document.getElementById('list-activites');
+    const headerLabel = document.getElementById('act-header-label');
+    const btnBack     = document.getElementById('btn-back-genre');
+
+    if (activeGenre === null) {
+        headerLabel.textContent = "Type d'activité";
+        btnBack.style.display = 'none';
+        container.innerHTML = DATA.genres.map(g => {
+            const selCount   = g.activites.filter(a => SEL.activites.has(a.nom)).length;
+            const totalCount = g.activites.reduce((s, a) => s + getActCount(a.nom), 0);
+            const allSel  = selCount === g.activites.length;
+            const noneSel = selCount === 0;
+            return `<div class="ic-genre-row">
+                <input type="checkbox" class="genre-cb" id="gcb-${escHtml(g.nom)}"
+                    ${allSel ? 'checked' : ''}
+                    style="width:16px;height:16px;accent-color:#185FA5;flex-shrink:0;cursor:pointer"
+                    onclick="toggleGenre(event,'${escJs(g.nom)}')">
+                <span class="ic-genre-name" onclick="zoomGenre('${escJs(g.nom)}')" style="cursor:pointer;flex:1">${escHtml(g.nom)}</span>
+                <span class="ic-genre-stats" onclick="zoomGenre('${escJs(g.nom)}')" style="cursor:pointer">
+                    <span class="ic-genre-sel">${selCount}/${g.activites.length}</span>
+                    &nbsp;·&nbsp;${totalCount.toLocaleString('fr')}
+                </span>
+            </div>`;
+        }).join('');
+        // cases indéterminées (sélection partielle)
+        DATA.genres.forEach(g => {
+            const cb = document.getElementById('gcb-' + g.nom);
+            if (!cb) return;
+            const selCount = g.activites.filter(a => SEL.activites.has(a.nom)).length;
+            cb.indeterminate = selCount > 0 && selCount < g.activites.length;
+        });
+    } else {
+        const genre = DATA.genres.find(g => g.nom === activeGenre);
+        headerLabel.textContent = activeGenre;
+        btnBack.style.display = 'inline-block';
+        if (!genre) { container.innerHTML = ''; return; }
+        container.innerHTML = genre.activites.map(item => {
+            const checked = SEL.activites.has(item.nom);
+            return `<div class="ic-filter-item${checked ? ' checked' : ''}" data-val="${escHtml(item.nom)}" onclick="toggleActivite('${escJs(item.nom)}')">
+                <input type="checkbox" ${checked ? 'checked' : ''} style="pointer-events:none;width:15px;height:15px;accent-color:#185FA5;flex-shrink:0">
+                <label style="pointer-events:none;flex:1">${escHtml(item.nom)}</label>
+                <span class="ic-filter-count">${getActCount(item.nom)}</span>
+            </div>`;
+        }).join('');
+    }
+}
+
+function renderList(type) {
+    const container = document.getElementById('list-' + type);
+    container.innerHTML = DATA[type].map(item => {
+        const checked = SEL[type].has(item.nom);
+        let label = escHtml(item.nom);
+        if (type === 'villes' && DATA.ville_to_cps && DATA.ville_to_cps[item.nom]) {
+            const cps = DATA.ville_to_cps[item.nom].join(', ');
+            label += ` <span style="color:#888;font-size:11px">${cps}</span>`;
+        }
+        return `<div class="ic-filter-item${checked ? ' checked' : ''}" data-val="${escHtml(item.nom)}" onclick="toggleItem('${type}', '${escJs(item.nom)}')">
+            <input type="checkbox" ${checked ? 'checked' : ''} style="pointer-events:none;width:15px;height:15px;accent-color:#185FA5;flex-shrink:0">
+            <label style="pointer-events:none;flex:1">${label}</label>
+            <span class="ic-filter-count">${item.count}</span>
+        </div>`;
+    }).join('');
+}
+
+// ═══ NAVIGATION GENRES ═══
+
+function toggleGenre(event, nom) {
+    event.stopPropagation();
+    const genre = DATA.genres.find(g => g.nom === nom);
+    if (!genre) return;
+    const allSel = genre.activites.every(a => SEL.activites.has(a.nom));
+    if (allSel) {
+        genre.activites.forEach(a => SEL.activites.delete(a.nom));
+    } else {
+        genre.activites.forEach(a => SEL.activites.add(a.nom));
+    }
+    renderActivites();
+    updateCounts();
+    schedulePreview();
+}
+
+function zoomGenre(nom) {
+    activeGenre = nom;
+    renderActivites();
+    updateCounts();
+    schedulePreview();
+}
+
+function backToAllGenres() {
+    activeGenre = null;
+    renderActivites();
+}
+
+// ═══ TOGGLE ITEMS ═══
+
+function toggleActivite(val) {
+    const checked = !SEL.activites.has(val);
+    if (checked) SEL.activites.add(val); else SEL.activites.delete(val);
+    const el = document.querySelector(`#list-activites .ic-filter-item[data-val="${val.replace(/"/g,'&quot;')}"]`);
+    if (el) { el.classList.toggle('checked', checked); el.querySelector('input').checked = checked; }
+    updateCounts();
+    schedulePreview();
+}
+
+function toggleItem(type, val) {
+    const checked = !SEL[type].has(val);
+    if (checked) SEL[type].add(val); else SEL[type].delete(val);
+    const el = document.querySelector(`#list-${type} .ic-filter-item[data-val="${val.replace(/"/g,'&quot;')}"]`);
+    if (el) { el.classList.toggle('checked', checked); el.querySelector('input').checked = checked; }
+    updateCounts();
+    schedulePreview();
+}
+
+// ═══ RECHERCHE CODE POSTAL (point d'entrée principal) ═══
+
+function onCpSearch(query) {
+    const q = query.trim();
+    const hint = document.getElementById('cp-hint');
+
+    if (!q) {
+        // Effacer = tout remettre
+        SEL.codes = new Set(DATA.codes.map(c => c.nom));
+        renderList('codes');
+        // Réafficher toutes les villes (respecter filtre ville)
+        const vq = document.getElementById('ville-search').value.toLowerCase();
+        document.querySelectorAll('#list-villes .ic-filter-item').forEach(el => {
+            el.style.display = !vq || el.dataset.val.toLowerCase().includes(vq) ? '' : 'none';
+        });
+        hint.style.display = 'none';
+    } else {
+        // Auto-sélectionner les CPs correspondants
+        const matching = DATA.codes.filter(c => c.nom.startsWith(q));
+        SEL.codes = new Set(matching.map(c => c.nom));
+        renderList('codes');
+        // Cacher les CPs non-correspondants dans la liste
+        document.querySelectorAll('#list-codes .ic-filter-item').forEach(el => {
+            el.style.display = el.dataset.val.startsWith(q) ? '' : 'none';
+        });
+        // Cacher les villes sans CP correspondant
+        document.querySelectorAll('#list-villes .ic-filter-item').forEach(el => {
+            const cps = DATA.ville_to_cps[el.dataset.val] || [];
+            el.style.display = cps.some(cp => cp.startsWith(q)) ? '' : 'none';
+        });
+        // Hint
+        hint.textContent = `${matching.length} CP(s) sélectionné(s) automatiquement`;
+        hint.style.display = 'block';
+    }
+    updateCounts();
+    schedulePreview();
+}
+
+// ═══ FILTRE VILLES (affichage seul) ═══
+
+function filterVilles(query) {
+    const vq  = query.toLowerCase();
+    const cpq = document.getElementById('cp-search').value.trim();
+    document.querySelectorAll('#list-villes .ic-filter-item').forEach(el => {
+        const matchName = !vq || el.dataset.val.toLowerCase().includes(vq);
+        const matchCp   = !cpq || (DATA.ville_to_cps[el.dataset.val] || []).some(cp => cp.startsWith(cpq));
+        el.style.display = matchName && matchCp ? '' : 'none';
+    });
+}
+
+// ═══ TOUT / AUCUN (colonnes indépendantes) ═══
+
+function selectAll(type) {
+    if (type === 'activites') {
+        if (activeGenre) {
+            const genre = DATA.genres.find(g => g.nom === activeGenre);
+            if (genre) genre.activites.forEach(a => SEL.activites.add(a.nom));
+        } else {
+            SEL.activites = new Set(DATA.activites.map(i => i.nom));
+        }
+        renderActivites();
+    } else if (type === 'codes') {
+        SEL.codes = new Set(DATA.codes.map(i => i.nom));
+        document.getElementById('cp-search').value = '';
+        document.getElementById('cp-hint').style.display = 'none';
+        renderList('codes');
+        filterVilles(document.getElementById('ville-search').value);
+    } else {
+        SEL[type] = new Set(DATA[type].map(i => i.nom));
+        renderList(type);
+    }
+    updateCounts();
+    schedulePreview();
+}
+
+function selectNone(type) {
+    if (type === 'activites') {
+        if (activeGenre) {
+            const genre = DATA.genres.find(g => g.nom === activeGenre);
+            if (genre) genre.activites.forEach(a => SEL.activites.delete(a.nom));
+        } else {
+            SEL.activites = new Set();
+        }
+        renderActivites();
+    } else if (type === 'codes') {
+        SEL.codes = new Set();
+        document.getElementById('cp-search').value = '';
+        document.getElementById('cp-hint').style.display = 'none';
+        renderList('codes');
+        filterVilles(document.getElementById('ville-search').value);
+    } else {
+        SEL[type] = new Set();
+        renderList(type);
+    }
+    updateCounts();
+    schedulePreview();
+}
+
+function selectAllGlobal() {
+    activeGenre = null;
+    SEL.activites = new Set(DATA.activites.map(i => i.nom));
+    SEL.villes    = new Set(DATA.villes.map(i => i.nom));
+    SEL.codes     = new Set(DATA.codes.map(i => i.nom));
+    document.getElementById('cp-search').value    = '';
+    document.getElementById('ville-search').value = '';
+    document.getElementById('cp-hint').style.display = 'none';
+    renderActivites();
+    renderList('villes');
+    renderList('codes');
+    updateCounts();
+    schedulePreview();
+}
+
+function selectNoneGlobal() {
+    activeGenre = null;
+    SEL.activites = new Set();
+    SEL.villes    = new Set();
+    SEL.codes     = new Set();
+    document.getElementById('cp-search').value    = '';
+    document.getElementById('ville-search').value = '';
+    document.getElementById('cp-hint').style.display = 'none';
+    renderActivites();
+    renderList('villes');
+    renderList('codes');
+    updateCounts();
+    schedulePreview();
+}
+
+// ═══ COMPTEURS & PREVIEW ═══
+
+function updateCounts() {
+    document.getElementById('count-activites').textContent = SEL.activites.size + ' sélectionnée(s)';
+    document.getElementById('count-villes').textContent    = SEL.villes.size + ' sélectionnée(s)';
+    document.getElementById('count-codes').textContent     = SEL.codes.size + ' sélectionné(s)';
+}
+
+function onNoteChange() {
+    const val = parseFloat(document.getElementById('note-min').value);
+    document.getElementById('note-val').textContent = val > 0 ? '≥ ' + val.toFixed(1) : 'Toutes';
+    schedulePreview();
+}
+
+function schedulePreview() {
+    clearTimeout(previewTimer);
+    document.getElementById('preview-count').classList.add('ic-count-updating');
+    document.getElementById('preview-status').textContent = 'Calcul…';
+    previewTimer = setTimeout(doPreview, 400);
+}
+
+async function doPreview() {
+    const note = parseFloat(document.getElementById('note-min').value);
+    const resp = await fetch('/admin/import-campagne/preview', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            fichier:   currentFichier,
+            activites: [...SEL.activites],
+            villes:    [...SEL.villes],
+            codes:     [...SEL.codes],
+            note_min:  note,
+        })
+    });
+    const data = await resp.json();
+    const val  = (data.count || 0).toLocaleString('fr');
+    const el   = document.getElementById('preview-count');
+    el.textContent = val;
+    el.classList.remove('ic-count-updating');
+    document.getElementById('preview-count-top').textContent = val;
+    document.getElementById('preview-status').textContent    = '';
+    document.getElementById('btn-creer').disabled =
+        !data.count || data.count === 0 || !document.getElementById('nom-campagne').value.trim();
+}
+
+// ═══ CRÉER CAMPAGNE ═══
+
+async function creerCampagne() {
+    const nom = document.getElementById('nom-campagne').value.trim();
+    if (!nom) { alert("Donnez un nom à la campagne."); return; }
+    const btn = document.getElementById('btn-creer');
+    btn.disabled = true;
+    btn.textContent = '⏳ Création en cours…';
+    const note = parseFloat(document.getElementById('note-min').value);
+    const resp = await fetch('/admin/import-campagne/creer', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            fichier:        currentFichier,
+            nom_campagne:   nom,
+            description:    document.getElementById('desc-campagne').value.trim(),
+            fiches_par_jour: parseInt(document.getElementById('fiches-jour').value) || 30,
+            activites:      [...SEL.activites],
+            villes:         [...SEL.villes],
+            codes:          [...SEL.codes],
+            note_min:       note,
+        })
+    });
+    const data = await resp.json();
+    const result = document.getElementById('ic-result');
+    result.style.display = 'block';
+    if (data.ok) {
+        result.className = 'ic-result ok';
+        result.innerHTML = `✅ Campagne "<strong>${data.nom}</strong>" créée — ${data.imported.toLocaleString('fr')} prospects importés. <a href="/gestion" style="color:#155724;font-weight:700;">→ Voir dans Gestion</a>`;
+        btn.textContent = '✅ Créée !';
+    } else {
+        result.className = 'ic-result err';
+        result.textContent = '⚠ ' + (data.error || 'Erreur inconnue');
+        btn.disabled = false;
+        btn.textContent = '🚀 Créer la campagne';
+    }
+}
+
+// ═══ HELPERS ═══
+
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function escJs(s)   { return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+
+document.addEventListener('input', e => {
+    if (e.target.id === 'nom-campagne') {
+        const count = parseInt(document.getElementById('preview-count').textContent.replace(/\s/g,'')) || 0;
+        document.getElementById('btn-creer').disabled = !e.target.value.trim() || count === 0;
+    }
+});
+</script>
+{% endblock %}

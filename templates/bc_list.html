@@ -1,0 +1,430 @@
+{% extends "base.html" %}
+{% block title %}Bons de commande — TOKTOW{% endblock %}
+{% block body_class %}body-call2{% endblock %}
+{% block header_class %}header-call2{% endblock %}
+{% block screen_name %}BONS DE COMMANDE{% endblock %}
+
+{% block extra_head %}
+<style>
+.bct { border-collapse: collapse; width: 100%; font-size: 11px; font-family: Arial, sans-serif; }
+.bct th {
+    background: #FFFF00; color: #000;
+    border: 1px solid #999; padding: 4px 6px;
+    text-align: left; font-weight: 700; white-space: nowrap;
+}
+.bct td {
+    border: 1px solid #bbb; padding: 0 6px;
+    height: 6mm; vertical-align: middle; white-space: nowrap; background: #fff;
+}
+.bct tr.row-note td {
+    background: #f9f9f9; color: #555; font-style: italic;
+    font-size: 10px; padding: 0 6px; border-top: none; height: 6mm;
+}
+.bct tr.row-sep td {
+    height: 6mm; border: none; background: transparent; padding: 0;
+}
+.bct td.td-prix { background: #e8f5e9; font-weight: 700; color: #1D9E75; text-align: right; }
+.bct td.td-btn  { background: #FFFF99; text-align: center; }
+.bct tr.row-data:hover td { background: #eef5ff; }
+.bct tr.row-data:hover td.td-prix { background: #c8ecd0; }
+.bct tr.row-data:hover td.td-btn  { background: #ffe566; }
+.btn-traiter {
+    padding: 3px 10px; background: #185FA5; color: #fff;
+    border: none; border-radius: 3px; font-size: 11px;
+    font-weight: 700; cursor: pointer;
+}
+.bc-tabs { display: flex; gap: 0; margin-bottom: 0; }
+.bc-tab {
+    padding: 6px 18px; font-size: 12px; font-weight: 700;
+    text-decoration: none; border: 1px solid #bbb;
+    border-bottom: none; border-radius: 6px 6px 0 0;
+    background: #e8e8e8; color: #555;
+}
+.bc-tab.active { background: #185FA5; color: #fff; border-color: #185FA5; }
+.bc-tab:hover:not(.active) { background: #d0d8e8; }
+
+/* Modale traitement */
+.bc-modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.5);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 1000;
+}
+.bc-modal-box {
+    background: #fff; border-radius: 12px; padding: 22px 26px;
+    width: min(96vw, 700px); max-height: 92vh; overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(0,0,0,.35);
+}
+.bc-modal-title { font-size: 16px; font-weight: 800; color: #185FA5; margin: 0 0 14px; }
+.bc-field-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.bc-field-row label { min-width: 120px; font-size: 12px; color: #666; font-weight: 600; flex-shrink: 0; }
+.bc-field-row input, .bc-field-row select, .bc-field-row textarea {
+    flex: 1; padding: 5px 8px; border: 1.5px solid #ccc;
+    border-radius: 5px; font-size: 12px;
+}
+.bc-field-row input[readonly] { background: #f5f5f5; color: #888; }
+.bc-section { font-size: 11px; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 0.8px; color: #185FA5; margin: 12px 0 6px;
+    border-bottom: 1.5px solid #c8d8f0; padding-bottom: 3px; }
+.bc-qual-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.bc-qbtn {
+    flex: 1; min-width: 100px; padding: 9px 6px;
+    border: none; border-radius: 7px; font-size: 12px;
+    font-weight: 700; cursor: pointer; color: #fff;
+}
+.bc-qbtn-bc    { background: #185FA5; }
+.bc-qbtn-ok    { background: #1D9E75; }
+.bc-qbtn-refus { background: #D85A30; }
+.bc-qbtn-rdv   { background: #EF9F27; }
+.bc-status { font-size: 12px; margin-top: 8px; min-height: 16px; }
+.bc-status.ok  { color: #1D9E75; font-weight: 600; }
+.bc-status.err { color: #D85A30; font-weight: 600; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="padding:10px 14px;">
+
+    <div class="bc-tabs">
+        <a href="/call2/bc-list"      class="bc-tab active">📋 BC OK ({{ bcs|length }})</a>
+        <a href="/call2/rdv-list"     class="bc-tab">📅 Liste RDV</a>
+        <a href="/call2/rappel-list"  class="bc-tab">🔔 Rappels</a>
+        <a href="/call2/agenda"       class="bc-tab">🗓 Agenda</a>
+    </div>
+
+    <div style="border:1px solid #bbb;padding:7px 10px;background:#fff;margin-bottom:8px;
+                display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:12px;font-weight:700;color:#185FA5;">
+            Bons de commande en attente — <strong>{{ bcs|length }}</strong>
+        </span>
+        <span style="font-size:11px;color:#888;">{{ today_iso[8:10] }}/{{ today_iso[5:7] }}/{{ today_iso[:4] }}</span>
+    </div>
+
+    <div style="overflow-x:auto;">
+    <table class="bct">
+        <thead>
+            <tr>
+                <th>date BC</th>
+                <th>nom call1</th>
+                <th>ID</th>
+                <th>nom Agence</th>
+                <th>Responsable</th>
+                <th>Fixe</th>
+                <th>Mobile</th>
+                <th>Email</th>
+                <th>CP</th>
+                <th>Pack</th>
+                <th>Prix base</th>
+                <th>Promo</th>
+                <th>TOTAL</th>
+                <th>Adresse livraison</th>
+                <th style="background:#FFEE00;">Action</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for bc in bcs %}
+        <tr class="row-data" id="bc-row-{{ bc.cp_id }}">
+            <td style="color:#185FA5;font-weight:700;">
+                {% if bc.date_appel %}{{ bc.date_appel[8:10] }}/{{ bc.date_appel[5:7] }}/{{ bc.date_appel[:4] }}{% endif %}
+            </td>
+            <td>{{ bc.call1_nom or '' }}</td>
+            <td style="text-align:center;color:#888;">{{ bc.prospect_id }}</td>
+            <td style="font-weight:700;cursor:pointer;color:#185FA5;text-decoration:underline;"
+                onclick="ouvrirBC({{ bc.cp_id }})">{{ bc.nom_agence }}</td>
+            <td>{{ ((bc.prenom_contact or '') ~ ' ' ~ (bc.nom_contact or '')) | trim }}</td>
+            <td>
+                {% set fixe = bc.profil_tel_fixe or bc.telephone %}
+                {% if fixe %}<a href="tel:{{ fixe }}" style="color:#185FA5;text-decoration:none;">{{ fixe }}</a>{% endif %}
+            </td>
+            <td>
+                {% if bc.profil_tel_mobile %}<a href="tel:{{ bc.profil_tel_mobile }}" style="color:#185FA5;text-decoration:none;">{{ bc.profil_tel_mobile }}</a>{% endif %}
+            </td>
+            <td>
+                {% if bc.email %}<a href="mailto:{{ bc.email }}" style="color:#185FA5;text-decoration:none;">{{ bc.email }}</a>{% endif %}
+            </td>
+            <td style="text-align:center;">{{ bc.code_postal or '' }}</td>
+            <td>{{ bc.pack_commande or '' }}</td>
+            <td style="text-align:right;">{% if bc.prix_base %}{{ bc.prix_base }}€{% endif %}</td>
+            <td style="text-align:right;color:#D85A30;">{% if bc.code_promo %}-{{ bc.code_promo }}€{% endif %}</td>
+            <td class="td-prix">{% if bc.prix_final %}{{ bc.prix_final }}€{% endif %}</td>
+            <td style="color:#555;font-size:10px;">{{ bc.adresse_livraison or '' }}</td>
+            <td class="td-btn">
+                <button class="btn-traiter" onclick="ouvrirBC({{ bc.cp_id }})">▶ Traiter</button>
+            </td>
+        </tr>
+        <tr class="row-note">
+            <td colspan="15" style="padding-left:12px;">Note : {{ bc.notes or '' }}</td>
+        </tr>
+        <tr class="row-sep"><td colspan="15"></td></tr>
+        {% else %}
+        <tr>
+            <td colspan="15" style="padding:20px;text-align:center;color:#888;">Aucun BC OK en attente</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+
+<!-- Données JSON pour la modale -->
+<script>
+const BC_DATA = {
+{% for bc in bcs %}
+{{ bc.cp_id }}: {
+    cp_id: {{ bc.cp_id }},
+    prospect_id: {{ bc.prospect_id }},
+    nom_agence: {{ bc.nom_agence | tojson }},
+    responsable: {{ (((bc.prenom_contact or '') ~ ' ' ~ (bc.nom_contact or '')) | trim) | tojson }},
+    telephone: {{ (bc.telephone or '') | tojson }},
+    email: {{ (bc.email or '') | tojson }},
+    adresse: {{ (bc.adresse or '') | tojson }},
+    code_postal: {{ (bc.code_postal or '') | tojson }},
+    ville: {{ (bc.ville or '') | tojson }},
+    adresse_livraison: {{ (bc.adresse_livraison or '') | tojson }},
+    pack_commande: {{ (bc.pack_commande or '') | tojson }},
+    prix_base: {{ bc.prix_base or 0 }},
+    code_promo: {{ bc.code_promo or 0 }},
+    prix_final: {{ bc.prix_final or 0 }},
+    carte1_type: {{ (bc.carte1_type or '') | tojson }},
+    carte1_nb: {{ bc.carte1_nb or 0 }},
+    carte2_type: {{ (bc.carte2_type or '') | tojson }},
+    carte2_nb: {{ bc.carte2_nb or 0 }},
+    nb_cartes: {{ bc.nb_cartes or 0 }},
+    notes: {{ (bc.notes or '') | tojson }},
+},
+{% endfor %}
+};
+
+const PACKS = {
+{% for nom, info in packs.items() %}
+{{ nom | tojson }}: { prix: {{ info.get('prix', 0) }}, profils: {{ info.get('profils', 0) }}, per_card: {{ 'true' if info.get('per_card') else 'false' }}, prix_unitaire: {{ info.get('prix_unitaire', 0) }}, min_cartes: {{ info.get('min_cartes', 0) }} },
+{% endfor %}
+};
+</script>
+
+<!-- Modale traitement BC -->
+<div id="bc-modal-overlay" class="bc-modal-overlay" style="display:none"
+     onclick="if(event.target===this)fermerBC()">
+    <div class="bc-modal-box">
+        <div class="bc-modal-title" id="bc-modal-title">Traitement BC</div>
+
+        <div class="bc-section">Coordonnées</div>
+        <div class="bc-field-row">
+            <label>Agence</label>
+            <input type="text" id="bc-nom-agence">
+        </div>
+        <div class="bc-field-row">
+            <label>Responsable</label>
+            <input type="text" id="bc-responsable">
+        </div>
+        <div class="bc-field-row">
+            <label>Téléphone</label>
+            <input type="text" id="bc-telephone">
+        </div>
+        <div class="bc-field-row">
+            <label>Email</label>
+            <input type="email" id="bc-email">
+        </div>
+        <div class="bc-field-row">
+            <label>Adresse</label>
+            <input type="text" id="bc-adresse">
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:7px;">
+            <div class="bc-field-row" style="flex:1;margin-bottom:0;">
+                <label style="min-width:80px;">CP</label>
+                <input type="text" id="bc-cp">
+            </div>
+            <div class="bc-field-row" style="flex:2;margin-bottom:0;">
+                <label style="min-width:60px;">Ville</label>
+                <input type="text" id="bc-ville">
+            </div>
+        </div>
+        <div class="bc-field-row">
+            <label>Livraison</label>
+            <input type="text" id="bc-livraison" placeholder="Si différente de l'adresse">
+        </div>
+
+        <div class="bc-section">Commande</div>
+        <div class="bc-field-row">
+            <label>Pack</label>
+            <select id="bc-pack" onchange="bcCalcPrix()">
+                <option value="">— Choisir —</option>
+                {% for nom, info in packs.items() %}
+                <option value="{{ nom }}"
+                    data-prix="{{ info.get('prix', 0) }}"
+                    data-per-card="{{ 'true' if info.get('per_card') else 'false' }}"
+                    data-prix-unitaire="{{ info.get('prix_unitaire', 0) }}"
+                    data-min-cartes="{{ info.get('min_cartes', 0) }}">
+                    {{ nom }}{% if not info.get('per_card') %} — {{ info.get('prix', 0) }}€{% else %} — {{ info.get('prix_unitaire', 0) }}€/carte{% endif %}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="bc-field-row">
+            <label>Promo</label>
+            <select id="bc-promo" onchange="bcCalcPrix()">
+                {% for p in codes_promo %}
+                <option value="{{ p.remise }}">
+                    {% if p.remise == 0 %}Aucun{% else %}{{ p.code }} — -{{ p.remise }}€ ({{ p.description }}){% endif %}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:7px;">
+            <div class="bc-field-row" style="flex:1;margin-bottom:0;">
+                <label style="min-width:80px;">Base</label>
+                <input type="number" id="bc-prix-base" readonly>
+            </div>
+            <div class="bc-field-row" style="flex:1;margin-bottom:0;">
+                <label style="min-width:60px;font-weight:800;color:#1D9E75;">TOTAL</label>
+                <input type="number" id="bc-prix-final" readonly
+                       style="font-weight:700;color:#1D9E75;background:#f0faf6;">
+            </div>
+        </div>
+
+        <div class="bc-section">Actions</div>
+        <div class="bc-qual-btns">
+            <button class="bc-qbtn bc-qbtn-bc" onclick="envoyerBC()">
+                📄 Envoyer bon de commande
+            </button>
+            <button class="bc-qbtn bc-qbtn-ok" onclick="qualifier('paiement_recu')">
+                ✅ Paiement reçu
+            </button>
+            <button class="bc-qbtn bc-qbtn-rdv" onclick="qualifier('rdv_pris')">
+                📅 RDV
+            </button>
+            <button class="bc-qbtn bc-qbtn-refus"
+                    onclick="if(confirm('Confirmer le refus ?')) qualifier('pas_interesse')">
+                ✗ Refus
+            </button>
+        </div>
+
+        <div id="bc-status" class="bc-status"></div>
+
+        <div style="margin-top:12px;text-align:right;">
+            <button onclick="fermerBC()"
+                    style="padding:7px 18px;background:#eee;color:#555;border:none;border-radius:7px;cursor:pointer;font-size:12px;">
+                Fermer
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentCpId = null;
+
+function ouvrirBC(cpId) {
+    currentCpId = cpId;
+    const d = BC_DATA[cpId];
+    if (!d) return;
+    document.getElementById('bc-modal-title').textContent = `▶ ${d.nom_agence}`;
+    document.getElementById('bc-nom-agence').value  = d.nom_agence || '';
+    document.getElementById('bc-responsable').value = d.responsable || '';
+    document.getElementById('bc-telephone').value   = d.telephone || '';
+    document.getElementById('bc-email').value       = d.email || '';
+    document.getElementById('bc-adresse').value     = d.adresse || '';
+    document.getElementById('bc-cp').value          = d.code_postal || '';
+    document.getElementById('bc-ville').value       = d.ville || '';
+    document.getElementById('bc-livraison').value   = d.adresse_livraison || '';
+
+    // Pack
+    const packSel = document.getElementById('bc-pack');
+    for (let opt of packSel.options) { if (opt.value === d.pack_commande) { opt.selected = true; break; } }
+
+    // Promo
+    const promoSel = document.getElementById('bc-promo');
+    for (let opt of promoSel.options) { if (parseFloat(opt.value) === d.code_promo) { opt.selected = true; break; } }
+
+    document.getElementById('bc-prix-base').value  = d.prix_base || '';
+    document.getElementById('bc-prix-final').value = d.prix_final || '';
+    document.getElementById('bc-status').textContent = '';
+    document.getElementById('bc-modal-overlay').style.display = 'flex';
+    bcCalcPrix();
+}
+
+function fermerBC() {
+    document.getElementById('bc-modal-overlay').style.display = 'none';
+    currentCpId = null;
+}
+
+function bcCalcPrix() {
+    const sel  = document.getElementById('bc-pack');
+    const opt  = sel.options[sel.selectedIndex];
+    const promo = parseFloat(document.getElementById('bc-promo').value || 0);
+    if (!opt || !opt.value) return;
+    const isPerCard = opt.dataset.perCard === 'true';
+    const prix = isPerCard
+        ? parseFloat(opt.dataset.prixUnitaire || 0) * (parseInt(document.getElementById('bc-pack').dataset?.nb || 0))
+        : parseFloat(opt.dataset.prix || 0);
+    document.getElementById('bc-prix-base').value  = prix || '';
+    document.getElementById('bc-prix-final').value = prix ? (prix - promo) : '';
+}
+
+function collectFormData() {
+    return {
+        cp_id:            currentCpId,
+        nom_agence:       document.getElementById('bc-nom-agence').value,
+        nom_responsable:  document.getElementById('bc-responsable').value,
+        telephone:        document.getElementById('bc-telephone').value,
+        email:            document.getElementById('bc-email').value,
+        adresse:          document.getElementById('bc-adresse').value,
+        code_postal:      document.getElementById('bc-cp').value,
+        ville:            document.getElementById('bc-ville').value,
+        adresse_livraison: document.getElementById('bc-livraison').value,
+        pack_commande:    document.getElementById('bc-pack').value,
+        code_promo:       document.getElementById('bc-promo').value,
+        prix_base:        document.getElementById('bc-prix-base').value,
+        prix_final:       document.getElementById('bc-prix-final').value,
+    };
+}
+
+async function envoyerBC() {
+    const data = collectFormData();
+    const status = document.getElementById('bc-status');
+    status.textContent = 'Envoi en cours...';
+    status.className = 'bc-status';
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(data)) fd.append(k, v);
+    try {
+        const r = await fetch('/call2/envoyer-lien-paiement', {method:'POST', body:fd});
+        const d = await r.json();
+        status.textContent = d.msg;
+        status.className = 'bc-status ' + (d.ok ? 'ok' : 'err');
+    } catch(e) {
+        status.textContent = 'Erreur réseau';
+        status.className = 'bc-status err';
+    }
+}
+
+async function qualifier(statut) {
+    const data = collectFormData();
+    const status = document.getElementById('bc-status');
+    status.textContent = 'Enregistrement...';
+    status.className = 'bc-status';
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(data)) fd.append(k, v);
+    fd.append('statut', statut);
+    try {
+        const r = await fetch('/call2/qualifier-json', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) {
+            fermerBC();
+            // Supprimer la ligne du tableau sans reload
+            const row = document.getElementById(`bc-row-${currentCpId}`);
+            if (row) {
+                row.nextElementSibling?.remove();
+                row.remove();
+            }
+            window.location.reload();
+        } else {
+            status.textContent = d.msg || 'Erreur';
+            status.className = 'bc-status err';
+        }
+    } catch(e) {
+        status.textContent = 'Erreur réseau';
+        status.className = 'bc-status err';
+    }
+}
+</script>
+{% endblock %}

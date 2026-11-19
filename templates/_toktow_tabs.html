@@ -1,0 +1,12 @@
+<style>
+    .toktow-tabs { display: flex; gap: 4px; background: rgba(255,255,255,0.08); border-radius: 12px; padding: 4px; margin-bottom: 18px; }
+    .toktow-tabs a, .toktow-tabs span { flex: 1; text-align: center; padding: 10px 4px; border-radius: 9px; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-decoration: none; color: rgba(255,255,255,0.55); text-transform: uppercase; }
+    .toktow-tabs a.active { background: #1D9E75; color: #fff; }
+    .toktow-tabs span.disabled { color: rgba(255,255,255,0.22); }
+</style>
+<div class="toktow-tabs">
+    <a href="https://toktow.net/login">CRM</a>
+    <a href="{{ base }}/inbox" class="{% if active_tab == 'sms' %}active{% endif %}">SMS</a>
+    <a href="{{ base }}/voice/softphone" class="{% if active_tab == 'voice' %}active{% endif %}">VOICE</a>
+    <a href="{{ base }}/stats" class="{% if active_tab == 'stats' %}active{% endif %}">STATS</a>
+</div>

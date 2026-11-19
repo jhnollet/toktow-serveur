@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Mon équipe — TOKTOW{% endblock %}
+{% block screen_name %}MON ÉQUIPE{% endblock %}
+{% block header_class %}header-call2{% endblock %}
+{% block body_class %}body-call2{% endblock %}
+
+{% block nav %}
+<a href="/partenaire/agenda" class="nav-link">📅 Réservation</a>
+<a href="/partenaire/mes-rdv" class="nav-link">✅ Mes RDV</a>
+<a href="/partenaire/equipe"      class="nav-link active">👥 Mon équipe</a>
+<a href="/partenaire/facturation" class="nav-link">💶 Facturation</a>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+.equipe-wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px; }
+.page-title { font-size: 20px; font-weight: 800; color: #0d1a6e; margin-bottom: 4px; }
+.page-sub { font-size: 13px; color: #888; margin-bottom: 24px; }
+.centre-info {
+    background: #f0f4ff; border-radius: 10px; padding: 14px 18px;
+    font-size: 13px; color: #444; margin-bottom: 24px;
+}
+.centre-info strong { color: #0d1a6e; }
+
+/* Formulaire ajout */
+.card {
+    background: #fff; border-radius: 12px; padding: 20px 24px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.07); margin-bottom: 20px;
+}
+.card-title { font-size: 14px; font-weight: 800; color: #0d1a6e; margin-bottom: 14px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.row .field { flex: 1; min-width: 140px; }
+.field { margin-bottom: 10px; }
+.field label { display: block; font-size: 11px; font-weight: 700; color: #555; margin-bottom: 3px; text-transform: uppercase; }
+.field input {
+    width: 100%; padding: 8px 11px; border: 1.5px solid #ddd;
+    border-radius: 7px; font-size: 14px; outline: none;
+}
+.field input:focus { border-color: #0d1a6e; }
+.btn-ajouter {
+    padding: 10px 22px; background: #0d1a6e; color: #4dd9e0;
+    border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.btn-ajouter:hover { background: #1a2fa0; }
+.st-ajouter { font-size: 12px; margin-top: 8px; min-height: 14px; }
+
+/* Liste membres */
+.membre-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px; background: #fff; border-radius: 10px;
+    margin-bottom: 8px; box-shadow: 0 1px 5px rgba(0,0,0,.06);
+    border-left: 4px solid #ddd;
+}
+.membre-item.actif { border-left-color: #1D9E75; }
+.membre-item.inactif { border-left-color: #ccc; opacity: 0.7; }
+.membre-item.superviseur-badge { border-left-color: #0d1a6e; }
+
+.membre-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: #0d1a6e; color: #4dd9e0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 800; flex-shrink: 0;
+}
+.membre-info { flex: 1; }
+.membre-nom { font-size: 14px; font-weight: 700; color: #222; }
+.membre-email { font-size: 12px; color: #888; }
+.membre-role {
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    padding: 2px 7px; border-radius: 10px;
+}
+.role-sup { background: #e8eeff; color: #0d1a6e; }
+.role-ta  { background: #f0f0f0; color: #666; }
+
+.btn-toggle {
+    padding: 6px 14px; border: none; border-radius: 7px;
+    font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.btn-toggle.desactiver { background: #fff0f0; color: #c62828; }
+.btn-toggle.activer    { background: #f0fff4; color: #1D9E75; }
+.btn-toggle:hover { opacity: 0.8; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="equipe-wrap">
+    <div class="page-title">Mon équipe</div>
+
+    {% if centre %}
+    <div class="centre-info">
+        🏢 <strong>{{ centre.nom_societe }}</strong> · {{ centre.pays }} ·
+        {{ membres|length }} membre(s)
+    </div>
+    {% endif %}
+
+    <!-- Formulaire ajout TA -->
+    <div class="card">
+        <div class="card-title">➕ Ajouter un agent TA</div>
+        <div class="field">
+            <label>Prénom de l'agent TA</label>
+            <input type="text" id="add-prenom" placeholder="Prénom (facultatif)" autocomplete="off">
+        </div>
+        <div class="field">
+            <label>Mot de passe pour le nouvel agent TA</label>
+            <input type="text" id="add-mdp" placeholder="Mot de passe à communiquer à l'agent"
+                   autocomplete="off">
+        </div>
+        <div style="font-size:12px;color:#666;margin-bottom:10px;">
+            Le login est l'adresse email de votre centre. Seul le mot de passe est unique par agent.
+        </div>
+        <button class="btn-ajouter" onclick="ajouterMembre()">Créer accès agent</button>
+        <div class="st-ajouter" id="st-ajouter"></div>
+    </div>
+
+    <!-- Liste membres -->
+    <div class="card">
+        <div class="card-title">👥 Membres actifs</div>
+        {% if not membres %}
+        <div style="text-align:center;color:#aaa;padding:20px;font-size:13px;">
+            Aucun membre. Ajoutez votre premier agent ci-dessus.
+        </div>
+        {% endif %}
+        {% for m in membres %}
+        <div class="membre-item {% if m.est_superviseur %}superviseur-badge{% elif m.actif %}actif{% else %}inactif{% endif %}"
+             id="membre-{{ m.id }}">
+            <div class="membre-avatar">
+                {{ m.prenom[0] | upper }}{{ m.nom[0] | upper }}
+            </div>
+            <div class="membre-info">
+                <div class="membre-nom">{{ m.prenom }} {{ m.nom }}</div>
+                <div class="membre-email">{{ m.email }}</div>
+            </div>
+            <span class="membre-role {% if m.est_superviseur %}role-sup{% else %}role-ta{% endif %}">
+                {% if m.est_superviseur %}Superviseur{% else %}Agent TA{% endif %}
+            </span>
+            {% if not m.est_superviseur %}
+            <button class="btn-toggle {% if m.actif %}desactiver{% else %}activer{% endif %}"
+                    onclick="toggleMembre({{ m.id }}, {{ m.actif }})">
+                {% if m.actif %}Désactiver{% else %}Activer{% endif %}
+            </button>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function ajouterMembre() {
+    const st = document.getElementById('st-ajouter');
+    const mdp = document.getElementById('add-mdp').value.trim();
+    if (!mdp) {
+        st.textContent = '✗ Le mot de passe est obligatoire.'; st.style.color = '#e53935'; return;
+    }
+    st.textContent = 'Création en cours...'; st.style.color = '#555';
+    const fd = new FormData();
+    fd.append('prenom', document.getElementById('add-prenom').value.trim());
+    fd.append('mot_de_passe', mdp);
+    try {
+        const r = await fetch('/partenaire/equipe/ajouter', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) {
+            document.getElementById('add-prenom').value = '';
+            st.innerHTML = '✓ Accès créé — Login&nbsp;: <strong>' + d.login + '</strong> &nbsp;|&nbsp; Mdp&nbsp;: <strong>' + mdp + '</strong>';
+            st.style.color = '#0a3d2e';
+            document.getElementById('add-mdp').value = '';
+            setTimeout(() => location.reload(), 4000);
+        } else {
+            st.textContent = '✗ ' + d.msg; st.style.color = '#e53935';
+        }
+    } catch(e) { st.textContent = 'Erreur réseau'; st.style.color = '#e53935'; }
+}
+
+async function toggleMembre(id, actifActuel) {
+    const fd = new FormData();
+    fd.append('membre_id', id);
+    try {
+        const r = await fetch('/partenaire/equipe/toggle', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) location.reload();
+    } catch(e) {}
+}
+</script>
+{% endblock %}

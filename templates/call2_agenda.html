@@ -1,0 +1,1119 @@
+{% extends "base.html" %}
+{% block title %}Agenda — TOKTOW{% endblock %}
+{% block body_class %}body-call2{% endblock %}
+{% block header_class %}header-call2{% endblock %}
+{% block screen_name %}AGENDA{% endblock %}
+{% block extra_head %}
+{# 24/10 user : la ligne des jours reste fixe quand on fait défiler les heures.
+   La grille défile dans son propre cadre (hauteur = reste de l'écran), l'en-tête y est collé en haut. #}
+<style>
+.agenda-wrapper{overflow:auto}
+.agenda-table-full{overflow:visible}
+.agenda-table-full thead th{position:sticky;top:0;z-index:3;border-bottom:0;box-shadow:inset 0 -2px 0 var(--border)}
+.agenda-table-full thead th.agenda-th-heure{background:#f8f9fa}
+/* 07/11 user : colonnes de largeur FIXE, lundi → samedi égaux ; dimanche réduit */
+.agenda-table-full{table-layout:fixed;min-width:760px}
+.agenda-table-full thead th.agenda-th-heure{width:70px}
+.agenda-table-full thead th.agenda-th-dim{width:84px;font-size:11px;padding:10px 2px}
+.agenda-cell{overflow-wrap:anywhere;word-break:break-word}
+/* 07/11 user : bande verticale 2 mm « jours de travail de ma femme », par demi-journée */
+.agenda-cell{position:relative;padding-left:14px}
+.bande-conj{position:absolute;left:3px;top:0;bottom:0;width:2mm;background:#e6e8ec;cursor:pointer;z-index:1}
+.bande-conj:hover{background:#cdb4e0}
+.bande-conj.on{background:#8E44AD}
+.bande-conj.conge{background:#E67E22}
+.legende-conj i.conge{background:#E67E22}
+.bande-conj.debut{top:3px;border-radius:3px 3px 0 0}
+.bande-conj.fin{bottom:3px;border-radius:0 0 3px 3px}
+.legende-conj{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.legende-conj i{display:inline-block;width:2mm;height:16px;background:#8E44AD;border-radius:2px}
+</style>
+<script>
+function toggleConjoint(d, per, cid) {
+    const fd = new FormData();
+    fd.append('commercial_id', cid); fd.append('date_jour', d); fd.append('periode', per);
+    fetch('/call2/agenda/conjoint', {method: 'POST', body: fd, credentials: 'same-origin'})
+        .then(r => r.json())
+        .then(j => {
+            if (!j.ok) { alert(j.error || 'Erreur'); return; }
+            document.querySelectorAll('.bande-conj[data-k="' + d + '|' + per + '"]')
+                .forEach(el => {
+                    el.classList.toggle('on', j.etat === 'travail');
+                    el.classList.toggle('conge', j.etat === 'conge');
+                });
+        })
+        .catch(() => alert('Erreur réseau'));
+}
+</script>
+<script>
+(function () {
+    function ajuster() {
+        const w = document.querySelector('.agenda-wrapper');
+        if (!w) return;
+        const h = window.innerHeight - w.getBoundingClientRect().top - 32;  // 20 px = marge basse de .main-content
+        w.style.maxHeight = Math.max(300, h) + 'px';
+    }
+    document.addEventListener('DOMContentLoaded', ajuster);
+    window.addEventListener('resize', ajuster);
+})();
+</script>
+{% if request.query_params.get('embed') == '1' %}
+{# 24/10 user : agenda affiché dans la fenêtre flottante de Call1 → sans frise ni menu #}
+<style>.frise-container,.main-header{display:none!important}</style>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('a[href^="/call2/agenda"]').forEach(function (a) {
+        const u = new URL(a.href, location.href);
+        u.searchParams.set('embed', '1');
+        a.href = u.pathname + u.search;
+    });
+});
+</script>
+{% endif %}{% endblock %}
+
+{% block content %}
+<div class="agenda-page">
+
+    <!-- Contrôles -->
+    <div class="agenda-page-controls">
+        <select class="agenda-commercial-select" onchange="changeCommercial(this.value)">
+            {% for c in commerciaux %}
+            <option value="{{ c.id }}" {% if c.id == commercial_id %}selected{% endif %}>
+                {{ c.prenom }} {{ c.nom }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <div class="agenda-week-nav">
+            <a href="/call2/agenda?commercial_id={{ commercial_id }}&date={{ prev_date }}"
+               class="agenda-nav-btn">◀</a>
+            <span class="agenda-week-label">
+                {{ semaine_debut | fmt_date_short }} — {{ semaine_fin | fmt_date_short }}
+            </span>
+            <a href="/call2/agenda?commercial_id={{ commercial_id }}&date={{ next_date }}"
+               class="agenda-nav-btn">▶</a>
+        </div>
+
+        <a href="/call2/agenda?commercial_id={{ commercial_id }}" class="agenda-today-btn">
+            Aujourd'hui
+        </a>
+
+        <a href="/call2/agenda?commercial_id={{ commercial_id }}&date={{ date or '' }}" onclick="location.reload();return false;" class="agenda-nav-btn" title="Rafraîchir l'agenda" style="text-decoration:none">🔄 Rafraîchir</a>
+
+        <div class="c1-search-wrap" style="flex:1 1 220px;margin-left:0">{# 19/11 user : meme recherche que Call1 #}
+            <input type="text" id="fiche-search" class="c1-search-input" placeholder="🔍 Agence, dirigeant, téléphone..." autocomplete="off" oninput="onFicheSearch()">
+            <div id="fiche-search-drop" class="c1-search-drop hidden"></div>
+        </div>
+
+        <span class="legende-conj" title="Clique sur la bande à gauche de chaque jour : 1 clic = travail de ma femme, 2 clics = congé, 3 clics = effacer"><i></i> Jours de travail de ma femme &nbsp; <i class="conge"></i> Congé</span>
+    </div>
+
+    <!-- Grille agenda -->
+    <div class="agenda-wrapper">
+        <table class="agenda-table-full">
+            <thead>
+                <tr>
+                    <th class="agenda-th-heure"></th>
+                    {% for i in range(7) %}
+                    {% set d = week_dates[i] %}
+                    <th class="agenda-th-day {% if d == today_iso %}agenda-today{% endif %}{% if i == 6 %} agenda-th-dim{% endif %}">
+                        {{ jours[i] }}<br>
+                        <small>{{ d | fmt_date_short }}</small>
+                    </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for h in heures %}
+                <tr>
+                    <td class="agenda-heure-cell">{{ h }}</td>
+                    {% for d in week_dates %}
+                    {% set slot = grid[d][h] %}
+                    <td class="agenda-cell
+                               {% if slot.bloque %}agenda-bloque
+                               {% elif slot.libre and slot.rappels %}agenda-rappel
+                               {% elif slot.libre %}agenda-libre
+                               {% else %}agenda-occupe{% endif %}
+                               {% if d < today_iso %}agenda-passe{% endif %}"
+                        {% if slot.libre and d >= today_iso %}
+                        onclick="ouvrirMenuCreneau('{{ d }}','{{ h }}',{{ commercial_id }})"
+                        {% elif slot.bloque %}
+                        onclick="toggleBlocage('{{ d }}','{{ h }}',{{ commercial_id }},true)"
+                        {% endif %}>
+                        {% set per = 'matin' if h < '14:00' else 'aprem' %}
+                        {% set etat_conj = conjoint.get(d ~ '|' ~ per) %}
+                        <div class="bande-conj{% if etat_conj == 'travail' %} on{% elif etat_conj == 'conge' %} conge{% endif %}{% if h == heures[0] or h == '14:00' %} debut{% endif %}{% if h == '13:30' or h == heures[-1] %} fin{% endif %}"
+                             data-k="{{ d }}|{{ per }}"
+                             title="{{ 'Matin' if per == 'matin' else 'Après-midi' }} : 1 clic = travail de ma femme, 2 clics = congé, 3 clics = effacer"
+                             onclick="event.stopPropagation();toggleConjoint('{{ d }}','{{ per }}',{{ commercial_id }})"></div>
+                        {% if slot.bloque %}
+                        <div class="rdv-bloque">🔒 Indisponible</div>
+                        {% elif not slot.libre and slot.rdv %}
+                        {% set rdv = slot.rdv %}
+                        <div class="rdv-card{% if rdv.statut_cp == 'paiement_recu' %} rdv-card-vendu{% endif %}" onclick="event.stopPropagation();openRdvDetail({{ rdv.rdv_id }})">
+                            {% if rdv.statut_cp == 'paiement_recu' %}<div class="rdv-card-vendu-badge">💰 VENDU</div>{% endif %}
+                            <div class="rdv-card-agence">{{ rdv.nom_agence }}</div>
+                            {# 28/10 user : code postal + ville visibles sur la carte du RDV fermé #}
+                            {% if rdv.code_postal or rdv.ville %}
+                            <div class="rdv-card-ville">📍 {{ rdv.code_postal or '' }} {{ rdv.ville or '' }}</div>
+                            {% endif %}
+                            {% if rdv.nom_contact or rdv.prenom_contact %}
+                            <div class="rdv-card-contact">
+                                {{ rdv.prenom_contact or '' }} {{ rdv.nom_contact or '' }}
+                            </div>
+                            {% endif %}
+                            {% set tel = rdv.profil_tel_mobile or rdv.profil_tel_fixe or rdv.telephone %}
+                            {% if tel %}
+                            <a href="tel:{{ tel | tel_be }}" class="rdv-card-tel"
+                               onclick="event.stopPropagation()">{{ tel }}</a>
+                            {% endif %}
+                            {% if rdv.call1_nom %}
+                            <div class="rdv-card-call1">Call1 : {{ rdv.call1_nom }}</div>
+                            {% endif %}
+                            {% if rdv.commentaire_call1 %}
+                            <div class="rdv-card-comment">📝 {{ rdv.commentaire_call1 }}</div>
+                            {% endif %}
+                            <div class="rdv-card-comment rdv-card-comment-com" id="rdv-card-com-{{ rdv.rdv_id }}"{% if not rdv.commentaire_commercial %} style="display:none"{% endif %}>💬 {{ rdv.commentaire_commercial or '' }}</div>
+                        </div>
+                        {% endif %}
+                        {% for rp in slot.rappels %}
+                        <div class="rappel-card" onclick="event.stopPropagation();openRappelDetail({{ rp.cp_id }})">
+                            <div class="rappel-card-badge">🔔 {{ rp.heure_reelle }}</div>
+                            <div class="rappel-card-agence">{{ rp.nom_agence }}</div>
+                            {# 07/11 user : code postal + ville visibles aussi sur les rappels #}
+                            {% if rp.code_postal or rp.ville %}<div class="rdv-card-ville">📍 {{ rp.code_postal or "" }} {{ rp.ville or "" }}</div>{% endif %}
+                            {% if rp.nom_contact or rp.prenom_contact %}
+                            <div class="rappel-card-contact">
+                                {{ rp.prenom_contact or '' }} {{ rp.nom_contact or '' }}
+                            </div>
+                            {% endif %}
+                            {% set tel = rp.profil_tel_mobile or rp.profil_tel_fixe or rp.telephone %}
+                            {% if tel %}
+                            <a href="tel:{{ tel | tel_be }}" class="rappel-card-tel"
+                               onclick="event.stopPropagation()">{{ tel }}</a>
+                            {% endif %}
+                            <div class="rappel-card-motif" id="rappel-card-motif-{{ rp.cp_id }}"{% if not rp.motif_rappel %} style="display:none"{% endif %}>{{ rp.motif_rappel or '' }}</div>
+                        </div>
+                        {% endfor %}
+                        {% if not slot.libre and slot.visite %}
+                        {% set visite = slot.visite %}
+                        <div class="visite-card{% if visite.statut_cp == 'paiement_recu' %} visite-card-vendu{% endif %}" onclick="event.stopPropagation();openVisiteDetail({{ visite.visite_id }})">
+                            {% if visite.statut_cp == 'paiement_recu' %}<div class="visite-card-vendu-badge">💰 VENDU</div>{% else %}
+                            <div class="visite-card-badge">📍 Visite</div>
+                            {% endif %}
+                            <div class="visite-card-agence">{{ visite.nom_agence }}</div>
+                            {% if visite.code_postal or visite.ville %}<div class="rdv-card-ville">📍 {{ visite.code_postal or "" }} {{ visite.ville or "" }}</div>{% endif %}
+                            {% if visite.nom_contact or visite.prenom_contact %}
+                            <div class="visite-card-contact">
+                                {{ visite.prenom_contact or '' }} {{ visite.nom_contact or '' }}
+                            </div>
+                            {% endif %}
+                            {% set tel = visite.profil_tel_mobile or visite.profil_tel_fixe or visite.telephone %}
+                            {% if tel %}
+                            <a href="tel:{{ tel | tel_be }}" class="visite-card-tel"
+                               onclick="event.stopPropagation()">{{ tel }}</a>
+                            {% endif %}
+                            {% if visite.motif %}
+                            <div class="visite-card-motif">{{ visite.motif }}</div>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+<!-- Grand popup créneau libre -->
+<div id="popup-creneau-overlay" class="modale-overlay" style="display:none"
+     onclick="if(event.target===this)fermerPopupCreneau()">
+    <div class="modale-box" style="max-width:520px;width:92%;">
+        <h2 class="modale-title" id="popup-creneau-title">Créneau</h2>
+
+        <div style="border-bottom:1px solid #e8e8e8;padding-bottom:14px;margin-bottom:16px;display:flex;align-items:center;gap:12px;">
+            <button class="mbtn-danger" onclick="confirmerBlocage()">🔒 Bloquer ce créneau</button>
+            <span style="font-size:12px;color:#888;">Marquer comme indisponible</span>
+        </div>
+
+        <div style="font-weight:600;color:#185FA5;margin-bottom:10px;font-size:14px;">Encoder un RDV sur ce créneau</div>
+
+        <input type="text" id="popup-search-input"
+               style="width:100%;padding:9px 12px;border:1px solid #ccc;border-radius:6px;font-size:14px;box-sizing:border-box;"
+               placeholder="Rechercher une agence ou un contact..." autocomplete="off"
+               oninput="rechercherProspect(this.value)">
+
+        <div id="popup-search-results"
+             style="display:none;max-height:190px;overflow-y:auto;
+                    border:1px solid #ccc;border-top:none;border-radius:0 0 6px 6px;
+                    background:#fff;box-shadow:0 4px 12px rgba(0,0,0,.1);"></div>
+
+        <div id="popup-selected-prospect"
+             style="display:none;background:#f0f6ff;border:1px solid #b8d4f5;
+                    border-radius:6px;padding:10px 12px;margin-top:10px;">
+            <div id="popup-prospect-nom" style="font-weight:600;font-size:14px;"></div>
+            <div id="popup-prospect-info" style="font-size:12px;color:#555;margin-top:3px;"></div>
+        </div>
+
+        <textarea id="popup-commentaire"
+                  style="width:100%;margin-top:12px;padding:8px 10px;border:1px solid #ccc;
+                         border-radius:6px;font-size:13px;box-sizing:border-box;resize:vertical;"
+                  placeholder="Commentaire (obligatoire)..." rows="2"></textarea>
+
+        <div class="modale-nav" style="margin-top:14px;">
+            <button class="mbtn-back" onclick="fermerPopupCreneau()">Annuler</button>
+            <button class="mbtn-confirm" id="popup-confirm-btn"
+                    onclick="confirmerRdv()" disabled
+                    style="opacity:.5;cursor:not-allowed;">✅ Confirmer le RDV</button>
+        </div>
+        <div id="popup-rdv-status" class="lien-status" style="margin-top:6px;"></div>
+
+        <div style="border-top:1px solid #e8e8e8;padding-top:14px;margin-top:16px;">
+            <div style="font-weight:600;color:#185FA5;margin-bottom:10px;font-size:14px;">📍 Encoder une visite sur ce créneau</div>
+
+            <input type="text" id="popup-visite-search-input"
+                   style="width:100%;padding:9px 12px;border:1px solid #ccc;border-radius:6px;font-size:14px;box-sizing:border-box;"
+                   placeholder="Rechercher une agence ou un contact..." autocomplete="off"
+                   oninput="rechercherProspectVisite(this.value)">
+
+            <div id="popup-visite-search-results"
+                 style="display:none;max-height:190px;overflow-y:auto;
+                        border:1px solid #ccc;border-top:none;border-radius:0 0 6px 6px;
+                        background:#fff;box-shadow:0 4px 12px rgba(0,0,0,.1);"></div>
+
+            <div id="popup-visite-selected-prospect"
+                 style="display:none;background:#eaf3fb;border:1px solid #b7d2ea;
+                        border-radius:6px;padding:10px 12px;margin-top:10px;">
+                <div id="popup-visite-prospect-nom" style="font-weight:600;font-size:14px;"></div>
+                <div id="popup-visite-prospect-info" style="font-size:12px;color:#555;margin-top:3px;"></div>
+            </div>
+
+            <textarea id="popup-visite-motif"
+                      style="width:100%;margin-top:12px;padding:8px 10px;border:1px solid #ccc;
+                             border-radius:6px;font-size:13px;box-sizing:border-box;resize:vertical;"
+                      placeholder="Motif de la visite (obligatoire)..." rows="2"></textarea>
+
+            <div class="modale-nav" style="margin-top:14px;">
+                <button class="mbtn-confirm" id="popup-visite-confirm-btn"
+                        onclick="confirmerVisite()" disabled
+                        style="opacity:.5;cursor:not-allowed;background:#185FA5;">📍 Confirmer la visite</button>
+            </div>
+            <div id="popup-visite-status" class="lien-status" style="margin-top:6px;"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Panel détail RDV -->
+<div id="rdv-detail-overlay" class="modale-overlay" style="display:none"
+     onclick="if(event.target===this)closeRdvDetail()">
+    <div class="modale-box rdv-detail-box">
+        <h2 class="modale-title" id="rdv-detail-title">RDV</h2>
+        <div id="rdv-detail-body"></div>
+        <textarea id="rdv-comment-input" class="modale-textarea"
+                  placeholder="Commentaire commercial..." rows="3"></textarea>
+        <div class="modale-nav">
+            <button class="mbtn-back" onclick="closeRdvDetail()">Fermer</button>
+            <button class="mbtn-danger" onclick="supprimerRdv()" style="background:#ef4444;">🗑 Supprimer</button>
+            <button class="mbtn-danger" onclick="refuserRdv()" style="background:#7a1f1f;">✗ Refus</button>
+            <button class="mbtn-danger" onclick="deplacerDepuisDetail()" style="background:#EF9F27;">↗ Déplacer</button>
+            <button class="mbtn-confirm" onclick="marquerVendu()" style="background:#C9A227;">💰 Vendu</button>
+            <button class="mbtn-confirm" onclick="saveComment()">💾 Save</button>
+        </div>
+        <div id="rdv-comment-status" class="lien-status"></div>
+    </div>
+</div>
+
+<!-- Panel détail Rappel -->
+<div id="rappel-detail-overlay" class="modale-overlay" style="display:none"
+     onclick="if(event.target===this)closeRappelDetail()">
+    <div class="modale-box rdv-detail-box">
+        <h2 class="modale-title" id="rappel-detail-title">Rappel</h2>
+        <div id="rappel-detail-body"></div>
+        <textarea id="rappel-comment-input" class="modale-textarea"
+                  placeholder="Ajouter un commentaire (la date est ajoutée automatiquement)..." rows="3"></textarea>
+        <div class="modale-nav">
+            <button class="mbtn-back" onclick="closeRappelDetail()">Fermer</button>
+            <button class="mbtn-danger" onclick="refuserRappel()" style="background:#7a1f1f;">✗ Refus</button>
+            <button class="mbtn-danger" onclick="demarrerDeplacementRappel()" style="background:#EF9F27;">↗ Déplacer</button>
+            <button class="mbtn-confirm" onclick="transformerRappelEnRdv()">🔒 Transformer en RDV fermé</button>
+            <button class="mbtn-confirm" onclick="saveCommentRappel()">💾 Save</button>
+        </div>
+        <div id="rappel-comment-status" class="lien-status"></div>
+    </div>
+</div>
+
+<!-- Panel détail Visite -->
+<div id="visite-detail-overlay" class="modale-overlay" style="display:none"
+     onclick="if(event.target===this)closeVisiteDetail()">
+    <div class="modale-box rdv-detail-box">
+        <h2 class="modale-title" id="visite-detail-title">Visite</h2>
+        <div id="visite-detail-body"></div>
+        <textarea id="visite-comment-input" class="modale-textarea"
+                  placeholder="Commentaire commercial..." rows="3"></textarea>
+        <div class="modale-nav">
+            <button class="mbtn-back" onclick="closeVisiteDetail()">Fermer</button>
+            <button class="mbtn-danger" onclick="supprimerVisite()" style="background:#ef4444;">🗑 Supprimer</button>
+            <button class="mbtn-danger" onclick="refuserVisite()" style="background:#7a1f1f;">✗ Refus</button>
+            <button class="mbtn-danger" onclick="demarrerDeplacementVisite()" style="background:#EF9F27;">↗ Déplacer</button>
+            <button class="mbtn-confirm" onclick="marquerVenduVisite()" style="background:#C9A227;">💰 Vendu</button>
+            <button class="mbtn-confirm" onclick="saveVisiteComment()" style="background:#185FA5;">💾 Save</button>
+        </div>
+        <div id="visite-comment-status" class="lien-status"></div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+/* 19/11 user : recherche de fiche (meme moteur que Call1) ; clic -> la fiche s'ouvre dans Call1 */
+let ficheSearchTimer=null;
+function escT(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function onFicheSearch(){clearTimeout(ficheSearchTimer);const q=document.getElementById('fiche-search').value.trim();const drop=document.getElementById('fiche-search-drop');if(q.length<2){drop.classList.add('hidden');drop.innerHTML='';return;}ficheSearchTimer=setTimeout(()=>doFicheSearch(q),300);}
+async function doFicheSearch(q){
+  const drop=document.getElementById('fiche-search-drop');
+  try{
+    const r=await fetch('/call1/search?q='+encodeURIComponent(q));const items=await r.json();
+    const labels={rdv_pris:'RDV',rappeler:'Rappel',bc_ok:'BC OK',a_appeler:'À appeler',pas_repondu:'REP',messagerie:'Messagerie',pas_interesse:'Refus',hors_cible:'Hors cible',ferme:'Fermé',vendu:'Vendu',ajoute:'Ajouté'};
+    if(!items.length){drop.innerHTML='<div class="c1-search-noresult">Aucun résultat</div>';}
+    else{drop.innerHTML=items.map(it=>{const contact=[it.prenom_contact,it.nom_contact].filter(Boolean).join(' ');const tel=it.profil_tel_fixe||it.telephone||'';const meta=[contact,tel].filter(Boolean).join(' · ');const lbl=labels[it.statut_actuel]||it.statut_actuel||'';
+      return `<a href="#" onclick="prendreRappelSiDispo(${Number(it.cp_id)||0});return false;" class="c1-search-item"><span class="c1-search-agence">${escT(it.nom_agence)}</span><span class="c1-search-statut">${escT(lbl)}</span>${meta?`<span class="c1-search-meta">${escT(meta)}</span>`:''}</a>`;}).join('');}
+    drop.classList.remove('hidden');
+  }catch(e){}
+}
+function prendreRappelSiDispo(cpId){const f=document.createElement('form');f.method='post';f.action='/call1/prendre-rappel';const i=document.createElement('input');i.type='hidden';i.name='cp_id';i.value=cpId;f.appendChild(i);document.body.appendChild(f);f.submit();}
+document.addEventListener('click',e=>{const inp=document.getElementById('fiche-search'),drop=document.getElementById('fiche-search-drop');if(inp&&drop&&!inp.contains(e.target)&&!drop.contains(e.target))drop.classList.add('hidden');});
+</script>
+<script>
+const CURRENT_COMMERCIAL_ID = {{ commercial_id }};
+
+function changeCommercial(id) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('commercial_id', id);
+    window.location.href = url.toString();
+}
+
+let popupD, popupH, popupComId, popupCpId = null;
+let popupVisiteCpId = null;
+let _searchTimer, _searchVisiteTimer;
+
+function ouvrirMenuCreneau(d, h, comId) {
+    if (deplacementRappelCpId) {
+        confirmerDeplacementRappel(d, h);
+        return;
+    }
+    if (deplacementVisiteId) {
+        confirmerDeplacementVisite(d, h);
+        return;
+    }
+    popupD = d; popupH = h; popupComId = comId; popupCpId = null; popupVisiteCpId = null;
+    const dateStr = d.split('-').reverse().join('/');
+    document.getElementById('popup-creneau-title').textContent = `📅 ${dateStr} à ${h}`;
+    document.getElementById('popup-search-input').value = '';
+    document.getElementById('popup-search-results').style.display = 'none';
+    document.getElementById('popup-search-results').innerHTML = '';
+    document.getElementById('popup-selected-prospect').style.display = 'none';
+    document.getElementById('popup-commentaire').value = '';
+    const btn = document.getElementById('popup-confirm-btn');
+    btn.disabled = true;
+    btn.style.opacity = '.5';
+    btn.style.cursor = 'not-allowed';
+    document.getElementById('popup-rdv-status').textContent = '';
+
+    document.getElementById('popup-visite-search-input').value = '';
+    document.getElementById('popup-visite-search-results').style.display = 'none';
+    document.getElementById('popup-visite-search-results').innerHTML = '';
+    document.getElementById('popup-visite-selected-prospect').style.display = 'none';
+    document.getElementById('popup-visite-motif').value = '';
+    const vbtn = document.getElementById('popup-visite-confirm-btn');
+    vbtn.disabled = true;
+    vbtn.style.opacity = '.5';
+    vbtn.style.cursor = 'not-allowed';
+    document.getElementById('popup-visite-status').textContent = '';
+
+    document.getElementById('popup-creneau-overlay').style.display = 'flex';
+}
+
+function fermerPopupCreneau() {
+    document.getElementById('popup-creneau-overlay').style.display = 'none';
+}
+
+function rechercherProspect(q) {
+    clearTimeout(_searchTimer);
+    const box = document.getElementById('popup-search-results');
+    if (q.length < 2) { box.style.display = 'none'; return; }
+    _searchTimer = setTimeout(async () => {
+        const r = await fetch(`/call2/api/search-agenda?q=${encodeURIComponent(q)}`);
+        const data = await r.json();
+        box.innerHTML = '';
+        if (!data.length) {
+            box.innerHTML = '<div style="padding:9px 12px;color:#999;font-size:13px;">Aucun résultat</div>';
+        } else {
+            data.forEach(p => {
+                const div = document.createElement('div');
+                div.style.cssText = 'padding:9px 12px;cursor:pointer;border-bottom:1px solid #f2f2f2;font-size:13px;';
+                const contact = [p.prenom_contact, p.nom_contact].filter(Boolean).join(' ');
+                div.innerHTML = `<strong>${p.nom_agence}</strong>${p.ville ? ' — ' + p.ville : ''}` +
+                    (contact ? `<br><small style="color:#888">${contact}</small>` : '');
+                div.onmouseenter = () => div.style.background = '#f0f6ff';
+                div.onmouseleave = () => div.style.background = '';
+                div.onclick = () => selectionnerProspect(p);
+                box.appendChild(div);
+            });
+        }
+        box.style.display = 'block';
+    }, 280);
+}
+
+function selectionnerProspect(p) {
+    popupCpId = p.cp_id;
+    document.getElementById('popup-search-input').value = p.nom_agence;
+    document.getElementById('popup-search-results').style.display = 'none';
+    document.getElementById('popup-prospect-nom').textContent = p.nom_agence;
+    const tel = p.profil_tel_mobile || p.profil_tel_fixe || p.telephone || '';
+    const contact = [p.prenom_contact, p.nom_contact].filter(Boolean).join(' ');
+    document.getElementById('popup-prospect-info').textContent =
+        [contact, tel, p.ville].filter(Boolean).join(' · ');
+    document.getElementById('popup-selected-prospect').style.display = 'block';
+    const btn = document.getElementById('popup-confirm-btn');
+    btn.disabled = false;
+    btn.style.opacity = '1';
+    btn.style.cursor = 'pointer';
+}
+
+function rechercherProspectVisite(q) {
+    clearTimeout(_searchVisiteTimer);
+    const box = document.getElementById('popup-visite-search-results');
+    if (q.length < 2) { box.style.display = 'none'; return; }
+    _searchVisiteTimer = setTimeout(async () => {
+        const r = await fetch(`/call2/api/search-agenda?q=${encodeURIComponent(q)}`);
+        const data = await r.json();
+        box.innerHTML = '';
+        if (!data.length) {
+            box.innerHTML = '<div style="padding:9px 12px;color:#999;font-size:13px;">Aucun résultat</div>';
+        } else {
+            data.forEach(p => {
+                const div = document.createElement('div');
+                div.style.cssText = 'padding:9px 12px;cursor:pointer;border-bottom:1px solid #f2f2f2;font-size:13px;';
+                const contact = [p.prenom_contact, p.nom_contact].filter(Boolean).join(' ');
+                div.innerHTML = `<strong>${p.nom_agence}</strong>${p.ville ? ' — ' + p.ville : ''}` +
+                    (contact ? `<br><small style="color:#888">${contact}</small>` : '');
+                div.onmouseenter = () => div.style.background = '#eaf3fb';
+                div.onmouseleave = () => div.style.background = '';
+                div.onclick = () => selectionnerProspectVisite(p);
+                box.appendChild(div);
+            });
+        }
+        box.style.display = 'block';
+    }, 280);
+}
+
+function selectionnerProspectVisite(p) {
+    popupVisiteCpId = p.cp_id;
+    document.getElementById('popup-visite-search-input').value = p.nom_agence;
+    document.getElementById('popup-visite-search-results').style.display = 'none';
+    document.getElementById('popup-visite-prospect-nom').textContent = p.nom_agence;
+    const tel = p.profil_tel_mobile || p.profil_tel_fixe || p.telephone || '';
+    const contact = [p.prenom_contact, p.nom_contact].filter(Boolean).join(' ');
+    document.getElementById('popup-visite-prospect-info').textContent =
+        [contact, tel, p.ville].filter(Boolean).join(' · ');
+    document.getElementById('popup-visite-selected-prospect').style.display = 'block';
+    const btn = document.getElementById('popup-visite-confirm-btn');
+    btn.disabled = false;
+    btn.style.opacity = '1';
+    btn.style.cursor = 'pointer';
+}
+
+async function confirmerVisite() {
+    if (!popupVisiteCpId) return;
+    const motif = document.getElementById('popup-visite-motif').value.trim();
+    const status = document.getElementById('popup-visite-status');
+    if (!motif) {
+        status.textContent = 'Le motif est obligatoire';
+        status.className = 'lien-status err';
+        return;
+    }
+    status.textContent = 'Enregistrement...';
+    status.className = 'lien-status';
+    const fd = new FormData();
+    fd.append('cp_id', popupVisiteCpId);
+    fd.append('commercial_id', popupComId);
+    fd.append('date_visite', popupD);
+    fd.append('heure_visite', popupH);
+    fd.append('motif', motif);
+    const r = await fetch('/call2/agenda/creer-visite', {method:'POST', body:fd});
+    const data = await r.json();
+    if (data.ok) {
+        window.location.reload();
+    } else {
+        status.textContent = data.msg || 'Erreur';
+        status.className = 'lien-status err';
+    }
+}
+
+async function confirmerBlocage() {
+    fermerPopupCreneau();
+    const fd = new FormData();
+    fd.append('commercial_id', popupComId);
+    fd.append('date_blocage', popupD);
+    fd.append('heure', popupH);
+    const r = await fetch('/call2/agenda/bloquer', {method:'POST', body:fd});
+    const data = await r.json();
+    if (data.ok) window.location.reload();
+}
+
+async function confirmerRdv() {
+    if (!popupCpId) return;
+    const status = document.getElementById('popup-rdv-status');
+    if (!document.getElementById('popup-commentaire').value.trim()) {
+        status.textContent = 'Le commentaire est obligatoire';
+        status.className = 'lien-status err';
+        document.getElementById('popup-commentaire').focus();
+        return;
+    }
+    status.textContent = 'Enregistrement...';
+    status.className = 'lien-status';
+    const fd = new FormData();
+    fd.append('cp_id', popupCpId);
+    fd.append('commercial_id', popupComId);
+    fd.append('date_rdv', popupD);
+    fd.append('heure_rdv', popupH);
+    fd.append('commentaire', document.getElementById('popup-commentaire').value);
+    const r = await fetch('/call2/agenda/creer-rdv', {method:'POST', body:fd});
+    const data = await r.json();
+    if (data.ok) {
+        window.location.reload();
+    } else {
+        status.textContent = data.msg || 'Erreur';
+        status.className = 'lien-status err';
+    }
+}
+
+async function toggleBlocage(d, h, comId, debloquer) {
+    const fd = new FormData();
+    fd.append('commercial_id', comId);
+    fd.append('date_blocage', d);
+    fd.append('heure', h);
+    const r = await fetch('/call2/agenda/debloquer', {method:'POST', body:fd});
+    const data = await r.json();
+    if (data.ok) window.location.reload();
+}
+
+let currentRdvId = null;
+
+const rdvData = {
+    {% for d in week_dates %}
+    {% for h in heures %}
+    {% if not grid[d][h].libre and grid[d][h].rdv %}
+    {% set rdv = grid[d][h].rdv %}
+    "{{ rdv.rdv_id }}": {
+        agence: {{ rdv.nom_agence | tojson }},
+        contact: "{{ (rdv.prenom_contact or '') ~ ' ' ~ (rdv.nom_contact or '') }}".trim(),
+        tel: {{ (rdv.profil_tel_mobile or rdv.profil_tel_fixe or rdv.telephone or '') | tojson }},
+        call1: {{ (rdv.call1_nom or '') | tojson }},
+        commentaire_call1: {{ (rdv.commentaire_call1 or '') | tojson }},
+        commentaire_commercial: {{ (rdv.commentaire_commercial or '') | tojson }},
+        place_id: {{ (rdv.place_id or '') | tojson }},
+        date_rdv: {{ d | tojson }},
+        heure_rdv: {{ h | tojson }},
+        statut_cp: {{ (rdv.statut_cp or '') | tojson }},
+    },
+    {% endif %}
+    {% endfor %}
+    {% endfor %}
+};
+
+// 26/10 user : clic sur l'alerte « prochain RDV » de Call1 → détail ouvert directement
+document.addEventListener('DOMContentLoaded', function () {
+    const id = new URLSearchParams(location.search).get('rdv');
+    if (id && Object.prototype.hasOwnProperty.call(rdvData, id)) openRdvDetail(id);
+    if (id) {   // ne pas rouvrir le détail à chaque rechargement de l'agenda
+        const u = new URL(location.href);
+        u.searchParams.delete('rdv');
+        history.replaceState(null, '', u.pathname + u.search);
+    }
+});
+
+function openRdvDetail(rdvId) {
+    currentRdvId = rdvId;
+    const rdv = rdvData[rdvId];
+    if (!rdv) return;
+
+    document.getElementById('rdv-detail-title').textContent =
+        `${rdv.agence} — ${rdv.date_rdv} à ${rdv.heure_rdv}`;
+
+    let html = '';
+    if (rdv.contact) html += `<div class="rdv-detail-row"><strong>Contact :</strong> ${rdv.contact}</div>`;
+    if (rdv.tel) html += `<div class="rdv-detail-row"><strong>Tél :</strong> <a href="tel:${rdv.tel}">${rdv.tel}</a></div>`;
+    if (rdv.call1) html += `<div class="rdv-detail-row"><strong>Call1 :</strong> ${rdv.call1}</div>`;
+    if (rdv.commentaire_call1) {
+        html += `<div class="rdv-detail-comment-call1">
+            <strong>Note Call1 :</strong><br>${rdv.commentaire_call1}
+        </div>`;
+    }
+    if (rdv.place_id) {
+        const reviewUrl = `http://search.google.com/local/writereview?placeid=${rdv.place_id}`;
+        html += `<div class="rdv-detail-row rdv-place-id-row">
+            <strong>Lien NFC :</strong>
+            <span class="place-id-val">${reviewUrl}</span>
+            <button class="btn-copy-place-id" onclick="copyPlaceId('${reviewUrl}', this)">📋 Copier</button>
+        </div>`;
+    }
+
+    document.getElementById('rdv-detail-body').innerHTML = html;
+    document.getElementById('rdv-comment-input').value = rdv.commentaire_commercial || '';
+    document.getElementById('rdv-comment-status').textContent = '';
+    document.getElementById('rdv-detail-overlay').style.display = 'flex';
+}
+
+function closeRdvDetail() {
+    document.getElementById('rdv-detail-overlay').style.display = 'none';
+    currentRdvId = null;
+}
+
+function copyPlaceId(placeId, btn) {
+    navigator.clipboard.writeText(placeId).then(() => {
+        btn.textContent = '✅ Copié !';
+        setTimeout(() => { btn.textContent = '📋 Copier'; }, 2000);
+    });
+}
+
+const rappelData = {
+    {% for d in week_dates %}
+    {% for h in heures %}
+    {% for rp in grid[d][h].rappels %}
+    "{{ rp.cp_id }}": {
+        agence: {{ rp.nom_agence | tojson }},
+        contact: "{{ (rp.prenom_contact or '') ~ ' ' ~ (rp.nom_contact or '') }}".trim(),
+        tel: {{ (rp.profil_tel_mobile or rp.profil_tel_fixe or rp.telephone or '') | tojson }},
+        motif: {{ (rp.motif_rappel or '') | tojson }},
+        place_id: {{ (rp.place_id or '') | tojson }},
+        heure_reelle: {{ rp.heure_reelle | tojson }},
+        date_rappel: {{ d | tojson }},
+        heure_rappel: {{ h | tojson }},
+    },
+    {% endfor %}
+    {% endfor %}
+    {% endfor %}
+};
+
+let currentRappelCpId = null;
+let deplacementRappelCpId = null;
+
+function openRappelDetail(cpId) {
+    currentRappelCpId = cpId;
+    const rp = rappelData[cpId];
+    if (!rp) return;
+
+    document.getElementById('rappel-detail-title').textContent =
+        `🔔 ${rp.agence} — ${rp.heure_reelle}`;
+
+    let html = '';
+    if (rp.contact) html += `<div class="rdv-detail-row"><strong>Contact :</strong> ${rp.contact}</div>`;
+    if (rp.tel) html += `<div class="rdv-detail-row"><strong>Tél :</strong> <a href="tel:${rp.tel}">${rp.tel}</a></div>`;
+    if (rp.place_id) {
+        const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(rp.agence)}&query_place_id=${rp.place_id}`;
+        const reviewUrl = `http://search.google.com/local/writereview?placeid=${rp.place_id}`;
+        html += `<div class="rdv-detail-row rdv-place-id-row">
+            <strong>Fiche Google :</strong>
+            <button class="btn-voir-avis" onclick="ouvrirFicheGoogle('${mapsUrl}')">📋 Ouvrir la fiche</button>
+            <button class="btn-copy-place-id" onclick="copyPlaceId('${reviewUrl}', this)">📋 Copier le lien avis</button>
+        </div>`;
+    }
+
+    // 07/11 : historique du commentaire (lecture seule) ; la zone de texte sert à AJOUTER
+    html += `<div class="rdv-detail-row" id="rappel-detail-motif" style="white-space:pre-wrap;${rp.motif ? '' : 'display:none'}"><strong>Commentaire :</strong><br><span></span></div>`;
+    document.getElementById('rappel-detail-body').innerHTML = html;
+    document.querySelector('#rappel-detail-motif span').textContent = rp.motif || '';
+    document.getElementById('rappel-comment-input').value = '';
+    document.getElementById('rappel-comment-status').textContent = '';
+    document.getElementById('rappel-detail-overlay').style.display = 'flex';
+}
+
+function closeRappelDetail() {
+    document.getElementById('rappel-detail-overlay').style.display = 'none';
+    currentRappelCpId = null;
+}
+
+function ouvrirFicheGoogle(url) {
+    window.open(url, '_blank');
+}
+
+async function transformerRappelEnRdv() {
+    if (!currentRappelCpId) return;
+    const rp = rappelData[currentRappelCpId];
+    if (!rp) return;
+    const dateStr = rp.date_rappel.split('-').reverse().join('/');
+    const comRdv = prompt(`Transformer le rappel de ${rp.agence} en RDV fermé le ${dateStr} à ${rp.heure_rappel}.\n\nCommentaire du RDV (obligatoire) :`, rp.motif || '');
+    if (comRdv === null) return;
+    if (!comRdv.trim()) { alert('Le commentaire est obligatoire'); return; }
+    const fd = new FormData();
+    fd.append('commentaire', comRdv.trim());
+    fd.append('cp_id', currentRappelCpId);
+    fd.append('commercial_id', CURRENT_COMMERCIAL_ID);
+    fd.append('date_rdv', rp.date_rappel);
+    fd.append('heure_rdv', rp.heure_rappel);
+    try {
+        const r = await fetch('/call2/agenda/creer-rdv', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) { closeRappelDetail(); window.location.reload(); }
+        else alert(d.msg || 'Erreur');
+    } catch(e) { alert('Erreur réseau'); }
+}
+
+async function refuserRappel() {
+    if (!currentRappelCpId) return;
+    const rp = rappelData[currentRappelCpId];
+    if (!confirm(`Marquer ${rp ? rp.agence : ''} en REFUS ? Le rappel disparaîtra de l'agenda et la fiche sera classée refus.`)) return;
+    const fd = new FormData();
+    fd.append('cp_id', currentRappelCpId);
+    try {
+        const r = await fetch('/call2/agenda/refuser-rappel', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) { closeRappelDetail(); window.location.reload(); }
+        else alert(d.msg || 'Erreur');
+    } catch(e) { alert('Erreur réseau'); }
+}
+
+function demarrerDeplacementRappel() {
+    if (!currentRappelCpId) return;
+    deplacementRappelCpId = currentRappelCpId;
+    const agence = rappelData[currentRappelCpId] ? rappelData[currentRappelCpId].agence : '';
+    closeRappelDetail();
+    let banner = document.getElementById('deplacement-rappel-banner');
+    if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'deplacement-rappel-banner';
+        banner.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#EF9F27;' +
+            'color:#fff;text-align:center;padding:10px;font-weight:700;font-size:13px;' +
+            'z-index:9999;cursor:pointer;';
+        banner.onclick = annulerDeplacementRappel;
+        document.body.appendChild(banner);
+    }
+    banner.textContent = `↗ Clique sur un créneau libre pour déplacer le rappel de ${agence} — change de semaine avec ◀ ▶ si besoin — (clique ici pour annuler)`;
+    try { sessionStorage.setItem("toktowDeplacement", JSON.stringify({type: "rappel", id: deplacementRappelCpId, agence: agence, commercial: CURRENT_COMMERCIAL_ID})); } catch (e) {}
+    banner.style.display = 'block';
+}
+
+function annulerDeplacementRappel() {
+    deplacementRappelCpId = null;
+    try { sessionStorage.removeItem("toktowDeplacement"); } catch (e) {}
+    const banner = document.getElementById('deplacement-rappel-banner');
+    if (banner) banner.style.display = 'none';
+}
+
+async function confirmerDeplacementRappel(d, h) {
+    const cpId = deplacementRappelCpId;
+    const rp = rappelData[cpId];
+    const dateStr = d.split('-').reverse().join('/');
+    if (!confirm(`Déplacer le rappel de ${rp ? rp.agence : ''} au ${dateStr} à ${h} ?`)) return;
+    const fd = new FormData();
+    fd.append('cp_id', cpId);
+    fd.append('date_rappel', d);
+    fd.append('heure_rappel', h);
+    try {
+        const r = await fetch('/call2/agenda/deplacer-rappel', {method:'POST', body:fd});
+        const data = await r.json();
+        if (data.ok) { annulerDeplacementRappel(); window.location.reload(); }
+        else alert(data.msg || 'Erreur');
+    } catch(e) { alert('Erreur réseau'); }
+}
+
+function deplacerDepuisDetail() {
+    if (!currentRdvId) return;
+    const url = `/call2/rdv-list#deplacement-${currentRdvId}`;
+    // 24/10 user : depuis la fenêtre agenda de Call1, ouvrir la liste dans un nouvel onglet (la fiche Call1 reste en place)
+    if (new URLSearchParams(location.search).get('embed') === '1') window.open(url, '_blank');
+    else window.location.href = url;
+}
+
+async function supprimerRdv() {
+    if (!currentRdvId) return;
+    const rdv = rdvData[currentRdvId];
+    if (!confirm(`Supprimer le RDV de ${rdv ? rdv.agence : ''} ? La fiche repassera en "à rappeler".`)) return;
+    const fd = new FormData();
+    fd.append('rdv_id', currentRdvId);
+    try {
+        const r = await fetch('/call2/agenda/supprimer-rdv', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) { closeRdvDetail(); window.location.reload(); }
+        else alert(d.error || 'Erreur');
+    } catch(e) { alert('Erreur réseau'); }
+}
+
+async function marquerVendu() {
+    if (!currentRdvId) return;
+    const rdv = rdvData[currentRdvId];
+    if (!confirm(`Marquer ${rdv ? rdv.agence : ''} comme VENDU ?`)) return;
+    const fd = new FormData();
+    fd.append('rdv_id', currentRdvId);
+    try {
+        const r = await fetch('/call2/agenda/marquer-vendu', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) { closeRdvDetail(); window.location.reload(); }
+        else alert(d.error || 'Erreur');
+    } catch(e) { alert('Erreur réseau'); }
+}
+
+async function refuserRdv() {
+    if (!currentRdvId) return;
+    const rdv = rdvData[currentRdvId];
+    if (!confirm(`Marquer ${rdv ? rdv.agence : ''} en REFUS ? Le RDV sera supprimé et la fiche classée refus.`)) return;
+    const fd = new FormData();
+    fd.append('rdv_id', currentRdvId);
+    try {
+        const r = await fetch('/call2/agenda/refuser-rdv', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) { closeRdvDetail(); window.location.reload(); }
+        else alert(d.error || 'Erreur');
+    } catch(e) { alert('Erreur réseau'); }
+}
+
+async function saveCommentRappel() {
+    if (!currentRappelCpId) return;
+    const cpId = currentRappelCpId;
+    const commentaire = document.getElementById('rappel-comment-input').value;
+    const status = document.getElementById('rappel-comment-status');
+    if (!commentaire.trim()) { status.textContent = 'Écris d\'abord un commentaire'; status.className = 'lien-status err'; return; }
+    const fd = new FormData();
+    fd.append('cp_id', cpId);
+    fd.append('motif_rappel', commentaire);
+    try {
+        const r = await fetch('/call2/agenda/commenter-rappel', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) {
+            status.textContent = '✓ Ajouté';
+            status.className = 'lien-status ok';
+            if (rappelData[cpId]) rappelData[cpId].motif = d.motif;
+            const carte = document.getElementById('rappel-card-motif-' + cpId);
+            if (carte) { carte.textContent = d.motif; carte.style.display = ''; }
+            const bloc = document.getElementById('rappel-detail-motif');
+            if (bloc && currentRappelCpId === cpId) { bloc.querySelector('span').textContent = d.motif; bloc.style.display = ''; }
+            document.getElementById('rappel-comment-input').value = '';
+        } else {
+            status.textContent = d.error || 'Erreur';
+            status.className = 'lien-status err';
+        }
+    } catch(e) {
+        status.textContent = 'Erreur réseau';
+        status.className = 'lien-status err';
+    }
+}
+
+async function saveComment() {
+    if (!currentRdvId) return;
+    const commentaire = document.getElementById('rdv-comment-input').value;
+    const status = document.getElementById('rdv-comment-status');
+    const fd = new FormData();
+    fd.append('rdv_id', currentRdvId);
+    fd.append('commentaire_commercial', commentaire);
+    try {
+        const r = await fetch('/call2/agenda/commenter', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) {
+            status.textContent = '✓ Sauvegardé';
+            status.className = 'lien-status ok';
+            if (rdvData[currentRdvId]) rdvData[currentRdvId].commentaire_commercial = commentaire;
+            const carteCom = document.getElementById('rdv-card-com-' + currentRdvId);
+            if (carteCom) { carteCom.textContent = '💬 ' + commentaire; carteCom.style.display = commentaire.trim() ? '' : 'none'; }
+        }
+    } catch(e) {
+        status.textContent = 'Erreur réseau';
+        status.className = 'lien-status err';
+    }
+}
+
+const visiteData = {
+    {% for d in week_dates %}
+    {% for h in heures %}
+    {% if not grid[d][h].libre and grid[d][h].visite %}
+    {% set visite = grid[d][h].visite %}
+    "{{ visite.visite_id }}": {
+        agence: {{ visite.nom_agence | tojson }},
+        contact: "{{ (visite.prenom_contact or '') ~ ' ' ~ (visite.nom_contact or '') }}".trim(),
+        tel: {{ (visite.profil_tel_mobile or visite.profil_tel_fixe or visite.telephone or '') | tojson }},
+        motif: {{ (visite.motif or '') | tojson }},
+        commentaire_commercial: {{ (visite.commentaire_commercial or '') | tojson }},
+        place_id: {{ (visite.place_id or '') | tojson }},
+        date_visite: {{ d | tojson }},
+        heure_visite: {{ h | tojson }},
+        statut_cp: {{ (visite.statut_cp or '') | tojson }},
+    },
+    {% endif %}
+    {% endfor %}
+    {% endfor %}
+};
+
+let currentVisiteId = null;
+let deplacementVisiteId = null;
+
+function openVisiteDetail(visiteId) {
+    currentVisiteId = visiteId;
+    const visite = visiteData[visiteId];
+    if (!visite) return;
+
+    document.getElementById('visite-detail-title').textContent =
+        `📍 ${visite.agence} — ${visite.date_visite} à ${visite.heure_visite}`;
+
+    let html = '';
+    if (visite.contact) html += `<div class="rdv-detail-row"><strong>Contact :</strong> ${visite.contact}</div>`;
+    if (visite.tel) html += `<div class="rdv-detail-row"><strong>Tél :</strong> <a href="tel:${visite.tel}">${visite.tel}</a></div>`;
+    if (visite.motif) html += `<div class="rdv-detail-row"><strong>Motif :</strong> ${visite.motif}</div>`;
+    if (visite.place_id) {
+        const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(visite.agence)}&query_place_id=${visite.place_id}`;
+        const reviewUrl = `http://search.google.com/local/writereview?placeid=${visite.place_id}`;
+        html += `<div class="rdv-detail-row rdv-place-id-row">
+            <strong>Fiche Google :</strong>
+            <button class="btn-voir-avis" onclick="ouvrirFicheGoogle('${mapsUrl}')">📋 Ouvrir la fiche</button>
+        </div>`;
+        html += `<div class="rdv-detail-row rdv-place-id-row">
+            <strong>Lien NFC :</strong>
+            <span class="place-id-val">${reviewUrl}</span>
+            <button class="btn-copy-place-id" onclick="copyPlaceId('${reviewUrl}', this)">📋 Copier</button>
+        </div>`;
+    }
+
+    document.getElementById('visite-detail-body').innerHTML = html;
+    document.getElementById('visite-comment-input').value = visite.commentaire_commercial || '';
+    document.getElementById('visite-comment-status').textContent = '';
+    document.getElementById('visite-detail-overlay').style.display = 'flex';
+}
+
+function closeVisiteDetail() {
+    document.getElementById('visite-detail-overlay').style.display = 'none';
+    currentVisiteId = null;
+}
+
+async function supprimerVisite() {
+    if (!currentVisiteId) return;
+    const visite = visiteData[currentVisiteId];
+    if (!confirm(`Supprimer la visite de ${visite ? visite.agence : ''} ?`)) return;
+    const fd = new FormData();
+    fd.append('visite_id', currentVisiteId);
+    try {
+        const r = await fetch('/call2/agenda/supprimer-visite', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) { closeVisiteDetail(); window.location.reload(); }
+        else alert(d.msg || 'Erreur');
+    } catch(e) { alert('Erreur réseau'); }
+}
+
+async function refuserVisite() {
+    if (!currentVisiteId) return;
+    const visite = visiteData[currentVisiteId];
+    if (!confirm(`Marquer ${visite ? visite.agence : ''} en REFUS ? La visite sera supprimée et la fiche classée refus.`)) return;
+    const fd = new FormData();
+    fd.append('visite_id', currentVisiteId);
+    try {
+        const r = await fetch('/call2/agenda/refuser-visite', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) { closeVisiteDetail(); window.location.reload(); }
+        else alert(d.error || 'Erreur');
+    } catch(e) { alert('Erreur réseau'); }
+}
+
+async function marquerVenduVisite() {
+    if (!currentVisiteId) return;
+    const visite = visiteData[currentVisiteId];
+    if (!confirm(`Marquer ${visite ? visite.agence : ''} comme VENDU ?`)) return;
+    const fd = new FormData();
+    fd.append('visite_id', currentVisiteId);
+    try {
+        const r = await fetch('/call2/agenda/marquer-vendu-visite', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) { closeVisiteDetail(); window.location.reload(); }
+        else alert(d.error || 'Erreur');
+    } catch(e) { alert('Erreur réseau'); }
+}
+
+async function saveVisiteComment() {
+    if (!currentVisiteId) return;
+    const commentaire = document.getElementById('visite-comment-input').value;
+    const status = document.getElementById('visite-comment-status');
+    const fd = new FormData();
+    fd.append('visite_id', currentVisiteId);
+    fd.append('commentaire_commercial', commentaire);
+    try {
+        const r = await fetch('/call2/agenda/commenter-visite', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) {
+            status.textContent = '✓ Sauvegardé';
+            status.className = 'lien-status ok';
+            if (visiteData[currentVisiteId]) visiteData[currentVisiteId].commentaire_commercial = commentaire;
+        }
+    } catch(e) {
+        status.textContent = 'Erreur réseau';
+        status.className = 'lien-status err';
+    }
+}
+
+function demarrerDeplacementVisite() {
+    if (!currentVisiteId) return;
+    deplacementVisiteId = currentVisiteId;
+    const agence = visiteData[currentVisiteId] ? visiteData[currentVisiteId].agence : '';
+    closeVisiteDetail();
+    let banner = document.getElementById('deplacement-visite-banner');
+    if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'deplacement-visite-banner';
+        banner.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#185FA5;' +
+            'color:#fff;text-align:center;padding:10px;font-weight:700;font-size:13px;' +
+            'z-index:9999;cursor:pointer;';
+        banner.onclick = annulerDeplacementVisite;
+        document.body.appendChild(banner);
+    }
+    banner.textContent = `↗ Clique sur un créneau libre pour déplacer la visite de ${agence} — change de semaine avec ◀ ▶ si besoin — (clique ici pour annuler)`;
+    try { sessionStorage.setItem("toktowDeplacement", JSON.stringify({type: "visite", id: deplacementVisiteId, agence: agence, commercial: CURRENT_COMMERCIAL_ID})); } catch (e) {}
+    banner.style.display = 'block';
+}
+
+function annulerDeplacementVisite() {
+    deplacementVisiteId = null;
+    try { sessionStorage.removeItem("toktowDeplacement"); } catch (e) {}
+    const banner = document.getElementById('deplacement-visite-banner');
+    if (banner) banner.style.display = 'none';
+}
+
+// 07/11 user « pas si on déplace à la semaine suivante » : ◀ ▶ recharge la page et le mode
+// déplacement (rappel / visite) était perdu → on le reprend depuis sessionStorage
+document.addEventListener("DOMContentLoaded", function () {
+    let dep = null;
+    try { dep = JSON.parse(sessionStorage.getItem("toktowDeplacement") || "null"); } catch (e) {}
+    if (!dep || !dep.id) return;
+    // autre commercial affiché → on abandonne (le déplacement resterait chez le commercial d'origine)
+    if (String(dep.commercial) !== String(CURRENT_COMMERCIAL_ID)) {
+        try { sessionStorage.removeItem("toktowDeplacement"); } catch (e) {}
+        return;
+    }
+    if (dep.type === "rappel") {
+        if (!rappelData[dep.id]) rappelData[dep.id] = {agence: dep.agence || ""};
+        currentRappelCpId = dep.id;
+        demarrerDeplacementRappel();
+    } else if (dep.type === "visite") {
+        if (!visiteData[dep.id]) visiteData[dep.id] = {agence: dep.agence || ""};
+        currentVisiteId = dep.id;
+        demarrerDeplacementVisite();
+    }
+});
+
+async function confirmerDeplacementVisite(d, h) {
+    const visiteId = deplacementVisiteId;
+    const visite = visiteData[visiteId];
+    const dateStr = d.split('-').reverse().join('/');
+    if (!confirm(`Déplacer la visite de ${visite ? visite.agence : ''} au ${dateStr} à ${h} ?`)) return;
+    const fd = new FormData();
+    fd.append('visite_id', visiteId);
+    fd.append('date_visite', d);
+    fd.append('heure_visite', h);
+    try {
+        const r = await fetch('/call2/agenda/deplacer-visite', {method:'POST', body:fd});
+        const data = await r.json();
+        if (data.ok) { annulerDeplacementVisite(); window.location.reload(); }
+        else alert(data.msg || 'Erreur');
+    } catch(e) { alert('Erreur réseau'); }
+}
+</script>
+{% endblock %}

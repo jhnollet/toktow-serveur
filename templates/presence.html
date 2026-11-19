@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+{% block title %}Présence agents — TOKTOW{% endblock %}
+{% block screen_name %}Présence{% endblock %}
+
+{% block extra_head %}
+<style>
+.presence-page { padding: 24px; max-width: 1400px; margin: 0 auto; }
+
+.presence-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 28px;
+}
+.presence-header h1 { font-size: 1.5rem; font-weight: 700; color: #1a2332; margin: 0; }
+.presence-subtitle { color: #64748b; font-size: 0.85rem; margin-top: 4px; }
+
+.presence-summary {
+    display: flex; gap: 16px; margin-bottom: 28px; flex-wrap: wrap;
+}
+.summary-card {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
+    padding: 16px 24px; min-width: 140px;
+}
+.summary-card .val { font-size: 2rem; font-weight: 700; line-height: 1; }
+.summary-card .lbl { font-size: 0.78rem; color: #64748b; margin-top: 4px; }
+.val-online { color: #16a34a; }
+.val-offline { color: #94a3b8; }
+
+.timeline-section { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; }
+
+.timeline-header-row {
+    display: grid;
+    grid-template-columns: 220px 90px 1fr 130px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 10px 16px;
+    font-size: 0.75rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .04em;
+}
+
+.agent-row {
+    display: grid;
+    grid-template-columns: 220px 90px 1fr 130px;
+    padding: 10px 16px;
+    border-bottom: 1px solid #f1f5f9;
+    align-items: center;
+}
+.agent-row:last-child { border-bottom: none; }
+.agent-row:hover { background: #fafbfc; }
+
+.agent-name { font-weight: 600; font-size: 0.9rem; color: #1e293b; display: flex; align-items: center; gap: 8px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.dot-online  { background: #22c55e; box-shadow: 0 0 0 3px #dcfce7; animation: pulse 2s infinite; }
+.dot-offline { background: #cbd5e1; }
+@keyframes pulse {
+    0%,100% { box-shadow: 0 0 0 3px #dcfce7; }
+    50%      { box-shadow: 0 0 0 6px #bbf7d0; }
+}
+
+.status-badge {
+    display: inline-flex; align-items: center;
+    padding: 3px 10px; border-radius: 20px; font-size: 0.72rem; font-weight: 600;
+}
+.badge-on  { background: #dcfce7; color: #15803d; }
+.badge-off { background: #f1f5f9; color: #94a3b8; }
+
+/* Timeline */
+.timeline-bar-area { position: relative; height: 28px; }
+
+.timeline-track {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    left: 0; right: 0; height: 10px;
+    background: #f1f5f9; border-radius: 5px;
+    overflow: visible;
+}
+
+.no-activity {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    left: 4px;
+    color: #cbd5e1; font-size: 0.78rem; font-style: italic;
+    white-space: nowrap; pointer-events: none;
+}
+
+.session-bar {
+    position: absolute; top: 0; height: 100%;
+    min-width: 8px;
+    background: #3b82f6; border-radius: 5px;
+    cursor: pointer; transition: background .15s;
+}
+.session-bar:hover { background: #1d4ed8; }
+.session-bar.active    { background: #22c55e; }
+.session-bar.active:hover { background: #16a34a; }
+.session-bar.abandoned { background: #f97316; opacity: .75; }
+.session-bar.abandoned:hover { background: #ea580c; opacity: 1; }
+
+/* Tooltip */
+.session-tooltip {
+    position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    background: #1e293b; color: #fff;
+    padding: 5px 10px; border-radius: 6px;
+    font-size: 0.72rem; white-space: nowrap;
+    pointer-events: none; opacity: 0; transition: opacity .15s;
+    z-index: 20;
+}
+.session-bar:hover .session-tooltip { opacity: 1; }
+
+.last-seen-col { font-size: 0.78rem; color: #64748b; text-align: right; }
+.last-seen-col .time { font-weight: 600; color: #334155; }
+
+/* Axe des heures */
+.ticks-wrapper {
+    padding: 2px 16px 4px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+}
+.ticks-row {
+    display: grid;
+    grid-template-columns: 220px 90px 1fr 130px;
+}
+.ticks-timeline { position: relative; height: 18px; }
+.hour-tick {
+    position: absolute; transform: translateX(-50%);
+    font-size: 0.65rem; color: #94a3b8; white-space: nowrap;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="presence-page">
+
+    <div class="presence-header">
+        <div>
+            <h1>Présence des agents</h1>
+            <div class="presence-subtitle">Fenêtre 24h — {{ since[:16] }} → {{ now[:16] }} UTC</div>
+        </div>
+        <button onclick="location.reload()" style="padding:8px 18px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;cursor:pointer;font-size:0.85rem;">
+            Rafraîchir
+        </button>
+    </div>
+
+    {% set nb_online = agents_data | selectattr('online') | list | length %}
+    {% set nb_offline = agents_data | rejectattr('online') | list | length %}
+
+    <div class="presence-summary">
+        <div class="summary-card">
+            <div class="val val-online">{{ nb_online }}</div>
+            <div class="lbl">En ligne</div>
+        </div>
+        <div class="summary-card">
+            <div class="val val-offline">{{ nb_offline }}</div>
+            <div class="lbl">Déconnectés</div>
+        </div>
+        <div class="summary-card">
+            <div class="val" style="color:#3b82f6">{{ agents_data | length }}</div>
+            <div class="lbl">Total agents</div>
+        </div>
+    </div>
+
+    <div class="timeline-section">
+        <div class="timeline-header-row">
+            <div>Agent</div>
+            <div>Statut</div>
+            <div>Timeline 24h</div>
+            <div style="text-align:right">Dernière activité</div>
+        </div>
+
+        {% for entry in agents_data %}
+        {% set ag = entry.agent %}
+        <div class="agent-row">
+
+            <div class="agent-name">
+                <span class="dot {{ 'dot-online' if entry.online else 'dot-offline' }}"></span>
+                {{ ag.prenom }} {{ ag.nom }}
+                <span style="font-size:0.7rem;color:#94a3b8;font-weight:400">({{ ag.role }})</span>
+            </div>
+
+            <div>
+                <span class="status-badge {{ 'badge-on' if entry.online else 'badge-off' }}">
+                    {{ 'En ligne' if entry.online else 'Offline' }}
+                </span>
+            </div>
+
+            <div class="timeline-bar-area">
+                <div class="timeline-track">
+                    {% if entry.timeline_bars %}
+                        {% for bar in entry.timeline_bars %}
+                        {% if bar.logout %}
+                          {% set bar_class = '' %}
+                          {% set bar_end = bar.logout[11:16] %}
+                        {% elif entry.online %}
+                          {% set bar_class = 'active' %}
+                          {% set bar_end = 'en cours' %}
+                        {% else %}
+                          {% set bar_class = 'abandoned' %}
+                          {% set bar_end = 'session interrompue' %}
+                        {% endif %}
+                        <div class="session-bar {{ bar_class }}"
+                             style="left:{{ bar.left }}%; width:{{ bar.width }}%;">
+                            <div class="session-tooltip">
+                                {{ bar.login[11:16] }} → {{ bar_end }}
+                                &nbsp;({{ bar.duration_min }} min)
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <span class="no-activity">Aucune activité</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="last-seen-col">
+                {% if ag.last_seen %}
+                <div class="time">{{ ag.last_seen[11:16] }}</div>
+                <div>{{ ag.last_seen[:10]|replace('-', '/') }}</div>
+                {% else %}
+                <span style="color:#cbd5e1">—</span>
+                {% endif %}
+            </div>
+
+        </div>
+        {% endfor %}
+
+        <div class="ticks-wrapper">
+            <div class="ticks-row">
+                <div></div>
+                <div></div>
+                <div class="ticks-timeline">
+                    {% for tick in timeline_ticks %}
+                    <span class="hour-tick" style="left:{{ tick.pct }}%">{{ tick.label }}</span>
+                    {% endfor %}
+                </div>
+                <div></div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+setTimeout(() => location.reload(), 30000);
+</script>
+{% endblock %}

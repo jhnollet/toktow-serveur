@@ -1,0 +1,622 @@
+{% extends "base.html" %}
+{% block title %}Gestion — TOKTOW{% endblock %}
+{% block body_class %}body-admin{% endblock %}
+{% block header_class %}header-admin{% endblock %}
+{% block screen_name %}Gestion{% endblock %}
+
+{% block extra_head %}
+<style>html.gestion-restoring, html.gestion-restoring body { visibility: hidden; }</style>
+<script>
+if (sessionStorage.getItem('gestion_scroll') !== null) {
+    document.documentElement.classList.add('gestion-restoring');
+}
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="recap-container">
+    <h1 class="page-title">Gestion</h1>
+
+    <div class="section-tabs">
+        {% if agent.role == 'admin' %}
+        <a href="#equipes" class="tab" onclick="showTab('equipes')">Équipes</a>
+        <a href="#agents" class="tab" onclick="showTab('agents')">Agents</a>
+        {% endif %}
+        <a href="#campagnes" class="tab active" onclick="showTab('campagnes')">Campagnes</a>
+        <a href="#supervision" class="tab" onclick="showTab('supervision')">Supervision</a>
+        {% if agent.role == 'admin' %}
+        <a href="#config" class="tab" onclick="showTab('config')">Configuration</a>
+        {% endif %}
+    </div>
+
+    <!-- EQUIPES -->
+    <div id="tab-equipes" class="tab-content">
+        <h2>Équipes</h2>
+        <form method="post" action="/gestion/equipe/creer" class="inline-form">
+            <input type="text" name="code_equipe" placeholder="Code (ex: EQ1)" required class="input-sm">
+            <input type="text" name="nom" placeholder="Nom de l'équipe" required class="input-md">
+            <input type="text" name="responsable" placeholder="Responsable" class="input-md">
+            <button type="submit" class="btn-primary">+ Créer équipe</button>
+        </form>
+
+        <table class="data-table mt-2">
+            <thead>
+                <tr><th>Code</th><th>Nom</th><th>Responsable</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                {% for eq in equipes %}
+                <tr>
+                    <td><strong>{{ eq.code_equipe }}</strong></td>
+                    <td>{{ eq.nom }}</td>
+                    <td>{{ eq.responsable or '—' }}</td>
+                    <td>
+                        <form method="post" action="/gestion/equipe/supprimer" style="display:inline">
+                            <input type="hidden" name="equipe_id" value="{{ eq.id }}">
+                            <button type="submit" class="btn-sm btn-danger"
+                                    onclick="return confirm('Supprimer cette équipe ?')">✗</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="empty-cell">Aucune équipe</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- AGENTS -->
+    <div id="tab-agents" class="tab-content" style="display:none">
+        <h2>Agents</h2>
+        <div class="collapsible">
+            <button type="button" class="btn-secondary" onclick="togglePanel('create-agent')">
+                + Créer un nouvel agent
+            </button>
+            <div id="create-agent" style="display:none">
+                <form method="post" action="/gestion/agent/creer" class="form-grid">
+                    <div class="field-row">
+                        <label>Nom</label>
+                        <input type="text" name="nom" required>
+                    </div>
+                    <div class="field-row">
+                        <label>Prénom</label>
+                        <input type="text" name="prenom" required>
+                    </div>
+                    <div class="field-row">
+                        <label>Email</label>
+                        <input type="email" name="email" required>
+                    </div>
+                    <div class="field-row">
+                        <label>Mot de passe</label>
+                        <input type="password" name="mot_de_passe" required>
+                    </div>
+                    <div class="field-row">
+                        <label>Rôle</label>
+                        <select name="role">
+                            <option value="agent">Agent (Call1)</option>
+                            <option value="commercial">Commercial (Call2/Agenda)</option>
+                            <option value="superviseur">Superviseur</option>
+                            <option value="onboarding">Onboarding (Call3)</option>
+                            <option value="admin">Admin</option>
+                        </select>
+                    </div>
+                    <div class="field-row">
+                        <label>Langue</label>
+                        <select name="langue">
+                            <option value="fr">Français</option>
+                            <option value="es">Español</option>
+                        </select>
+                    </div>
+                    <div class="field-row">
+                        <label>Équipe</label>
+                        <select name="equipe_id">
+                            <option value="">— Aucune —</option>
+                            {% for eq in equipes %}
+                            <option value="{{ eq.id }}">{{ eq.nom }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="btn-primary">Créer</button>
+                </form>
+            </div>
+        </div>
+
+        <table class="data-table mt-2">
+            <thead>
+                <tr>
+                    <th>Nom</th>
+                    <th>Email</th>
+                    <th>Rôle</th>
+                    <th>Équipe</th>
+                    <th>Statut</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ag in agents %}
+                <tr class="{% if not ag.actif %}row-inactive{% endif %}">
+                    <td>{{ ag.prenom }} {{ ag.nom }}</td>
+                    <td>{{ ag.email }}</td>
+                    <td><span class="badge-{{ ag.role }}">{{ ag.role }}</span></td>
+                    <td>{{ ag.equipe_nom or '—' }}</td>
+                    <td>
+                        {% if ag.actif %}<span class="pill-green">Actif</span>
+                        {% else %}<span class="pill-gray">Inactif</span>{% endif %}
+                    </td>
+                    <td style="display:flex;gap:4px;align-items:center;">
+                        <button type="button" class="btn-sm btn-secondary"
+                                onclick='openEditAgent({{ ag | tojson }})'>✎</button>
+                        <form method="post" action="/gestion/agent/supprimer" style="display:inline"
+                              onsubmit='return confirm("Supprimer " + {{ ((ag.prenom or "") ~ " " ~ (ag.nom or "")) | tojson }} + " ? Cette action est irréversible.")'>
+                            <input type="hidden" name="agent_id" value="{{ ag.id }}">
+                            <button type="submit" class="btn-sm btn-danger">✕</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty-cell">Aucun agent</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- CAMPAGNES -->
+    <div id="tab-campagnes" class="tab-content" style="display:none">
+        <h2>Campagnes</h2>
+        <p style="margin:6px 0 16px;color:#555;">Pour créer une nouvelle campagne (avec ses adresses), passe par l'onglet <a href="/admin/import-campagne" style="color:#185FA5;font-weight:700;">Import</a>. Cette page sert à gérer les campagnes existantes.</p>
+
+        <div class="camp-list mt-2">
+            {% for c in campagnes %}
+            <div class="camp-card">
+                <div class="camp-card-header">
+                    <div class="camp-card-title">
+                        <strong>{{ c.nom }}</strong>
+                        {% if c.description %}<span class="camp-desc">{{ c.description }}</span>{% endif %}
+                    </div>
+                    <div class="camp-card-badges">
+                        <span class="{% if c.statut=='active' %}pill-green{% else %}pill-gray{% endif %}">{{ c.statut }}</span>
+                        <button type="button" class="btn-sm btn-secondary"
+                                onclick='openEditCampagne({{ c | tojson }})' title="Renommer / modifier la campagne">✎ Renommer</button>
+                        <form method="post" action="/gestion/campagne/supprimer" style="display:inline"
+                              onsubmit='return confirm("Supprimer « " + {{ c.nom | tojson }} + " » ? Cette action est irréversible.")'>
+                            <input type="hidden" name="campagne_id" value="{{ c.id }}">
+                            <button type="submit" class="btn-sm btn-danger">✕</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Stats -->
+                <div class="camp-stats">
+                    <div class="camp-stat"><span class="cs-val">{{ c.stats.total }}</span><span class="cs-lbl">Total</span></div>
+                    <div class="camp-stat camp-stat-dispo-big"><span class="cs-val">{{ c.stats.dispo }}</span><span class="cs-lbl">DISPO</span></div>
+                    <div class="camp-stat camp-stat-dispo"><span class="cs-val">{{ c.stats.a_appeler }}</span><span class="cs-lbl">À appeler</span></div>
+                    <div class="camp-stat"><span class="cs-val">{{ c.stats.ajoute }}</span><span class="cs-lbl">Ajouté</span></div>
+                    <div class="camp-stat"><span class="cs-val">{{ c.stats.repondeur }}</span><span class="cs-lbl">Répondeur</span></div>
+                    <div class="camp-stat"><span class="cs-val">{{ c.stats.ss_reponse }}</span><span class="cs-lbl">SS réponse</span></div>
+                    <div class="camp-stat"><span class="cs-val">{{ c.stats.rappels }}</span><span class="cs-lbl">Rappels</span></div>
+                    <div class="camp-stat"><span class="cs-val">{{ c.stats.rdv }}</span><span class="cs-lbl">RDV</span></div>
+                    <div class="camp-stat"><span class="cs-val">{{ c.stats.bc }}</span><span class="cs-lbl">BC</span></div>
+                    <div class="camp-stat camp-stat-vendu"><span class="cs-val">{{ c.stats.vendu }}</span><span class="cs-lbl">Vendu</span></div>
+                    <div class="camp-stat camp-stat-refus"><span class="cs-val">{{ c.stats.refus }}</span><span class="cs-lbl">Refus</span></div>
+                    <div class="camp-stat camp-stat-hors"><span class="cs-val">{{ c.stats.hors_cible }}</span><span class="cs-lbl">Hors cible</span></div>
+                    {% if c.stats.liste_noire %}<div class="camp-stat camp-stat-ln"><span class="cs-val">{{ c.stats.liste_noire }}</span><span class="cs-lbl">Liste noire</span></div>{% endif %}
+                    {% if c.stats.eloise %}<div class="camp-stat camp-stat-eloise"><span class="cs-val">{{ c.stats.eloise }}</span><span class="cs-lbl">Éloïse</span></div>{% endif %}
+                    <div class="camp-stat camp-stat-ca"><span class="cs-val">{{ "%.0f"|format(c.stats.ca) }} €</span><span class="cs-lbl">CA</span></div>
+                    <div class="camp-stat camp-stat-check {% if (c.stats.a_appeler + c.stats.ajoute + c.stats.repondeur + c.stats.ss_reponse + c.stats.rappels + c.stats.rdv + c.stats.bc + c.stats.refus + c.stats.hors_cible + c.stats.liste_noire + c.stats.eloise + c.stats.vendu) == c.stats.total %}check-ok{% else %}check-err{% endif %}">
+                        <span class="cs-val">{{ c.stats.a_appeler + c.stats.ajoute + c.stats.repondeur + c.stats.ss_reponse + c.stats.rappels + c.stats.rdv + c.stats.bc + c.stats.refus + c.stats.hors_cible + c.stats.liste_noire + c.stats.eloise + c.stats.vendu }}</span>
+                        <span class="cs-lbl">{{ '✓' if (c.stats.a_appeler + c.stats.ajoute + c.stats.repondeur + c.stats.ss_reponse + c.stats.rappels + c.stats.rdv + c.stats.bc + c.stats.refus + c.stats.hors_cible + c.stats.liste_noire + c.stats.eloise + c.stats.vendu) == c.stats.total else '≠ ' + c.stats.total|string }}</span>
+                    </div>
+                </div>
+
+                <!-- Équipes assignées -->
+                <div class="camp-assign-row">
+                    <span class="camp-assign-label">Équipes :</span>
+                    {% for eq in c.equipes_assignees %}
+                    <span class="assign-tag">{{ eq.nom }}
+                        <form method="post" action="/gestion/campagne/retirer-equipe" style="display:inline">
+                            <input type="hidden" name="campagne_id" value="{{ c.id }}">
+                            <input type="hidden" name="equipe_id" value="{{ eq.id }}">
+                            <button type="submit" class="tag-remove">✕</button>
+                        </form>
+                    </span>
+                    {% else %}<span class="assign-empty">aucune</span>{% endfor %}
+                    <form method="post" action="/gestion/campagne/assigner-equipe" style="display:inline-flex;gap:4px;align-items:center">
+                        <input type="hidden" name="campagne_id" value="{{ c.id }}">
+                        <select name="equipe_id" class="input-xs">
+                            {% for eq in equipes %}
+                            <option value="{{ eq.id }}">{{ eq.nom }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn-xs btn-primary">+ Ajouter</button>
+                    </form>
+                </div>
+
+                <!-- Agents assignés -->
+                <div class="camp-assign-row">
+                    <span class="camp-assign-label">Agents :</span>
+                    {% for ag in c.agents_assignes %}
+                    <span class="assign-tag">{{ ag.prenom }} {{ ag.nom }}
+                        <form method="post" action="/gestion/campagne/retirer-agent" style="display:inline">
+                            <input type="hidden" name="campagne_id" value="{{ c.id }}">
+                            <input type="hidden" name="agent_id" value="{{ ag.id }}">
+                            <button type="submit" class="tag-remove">✕</button>
+                        </form>
+                    </span>
+                    {% else %}<span class="assign-empty">aucun</span>{% endfor %}
+                    <form method="post" action="/gestion/campagne/assigner-agent" style="display:inline-flex;gap:4px;align-items:center">
+                        <input type="hidden" name="campagne_id" value="{{ c.id }}">
+                        <select name="agent_id" class="input-xs">
+                            {% for ag in agents_call1 %}
+                            <option value="{{ ag.id }}">{{ ag.prenom }} {{ ag.nom }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn-xs btn-primary">+ Ajouter</button>
+                    </form>
+                </div>
+            </div>
+            {% else %}
+            <div class="empty-cell">Aucune campagne</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- SUPERVISION PAR AGENT -->
+    <div id="tab-supervision" class="tab-content" style="display:none">
+        <h2>Supervision — Production par agent</h2>
+        {% if supervision %}
+        {% for ag_sup in supervision %}
+        <div class="sup-agent-block {% if not ag_sup.actif %}sup-agent-inactif{% endif %}">
+            <div class="sup-agent-header">
+                <span class="sup-agent-name">{{ ag_sup.prenom }} {{ ag_sup.nom }}{% if not ag_sup.actif %} <span class="sup-badge-inactif">inactif</span>{% endif %}</span>
+                <span class="sup-agent-total">{{ ag_sup.totaux.total }} fiches traitées</span>
+            </div>
+            <table class="sup-table">
+                <thead>
+                    <tr>
+                        <th>Campagne</th>
+                        <th>Répondeur</th>
+                        <th>SS Rép</th>
+                        <th>Rappels</th>
+                        <th>RDV</th>
+                        <th>BC</th>
+                        <th>Refus</th>
+                        <th>Hors cible</th>
+                        <th>Vendu</th>
+                        <th class="sup-total-col">Total ✓</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for camp in ag_sup.campagnes %}
+                    <tr>
+                        <td class="sup-camp-name">{{ camp.campagne_nom }}</td>
+                        <td>{{ camp.repondeur }}</td>
+                        <td>{{ camp.ss_reponse }}</td>
+                        <td>{{ camp.rappels }}</td>
+                        <td>{{ camp.rdv }}</td>
+                        <td>{{ camp.bc }}</td>
+                        <td class="sup-refus">{{ camp.refus }}</td>
+                        <td class="sup-hors">{{ camp.hors_cible }}</td>
+                        <td class="sup-vendu">{{ camp.vendu }}</td>
+                        <td class="sup-total-col">{{ camp.repondeur + camp.ss_reponse + camp.rappels + camp.rdv + camp.bc + camp.refus + camp.hors_cible + camp.vendu }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr class="sup-totaux-row">
+                        <td><strong>TOTAL</strong></td>
+                        <td><strong>{{ ag_sup.totaux.repondeur }}</strong></td>
+                        <td><strong>{{ ag_sup.totaux.ss_reponse }}</strong></td>
+                        <td><strong>{{ ag_sup.totaux.rappels }}</strong></td>
+                        <td><strong>{{ ag_sup.totaux.rdv }}</strong></td>
+                        <td><strong>{{ ag_sup.totaux.bc }}</strong></td>
+                        <td class="sup-refus"><strong>{{ ag_sup.totaux.refus }}</strong></td>
+                        <td class="sup-hors"><strong>{{ ag_sup.totaux.hors_cible }}</strong></td>
+                        <td class="sup-vendu"><strong>{{ ag_sup.totaux.vendu }}</strong></td>
+                        <td class="sup-total-col"><strong>{{ ag_sup.totaux.repondeur + ag_sup.totaux.ss_reponse + ag_sup.totaux.rappels + ag_sup.totaux.rdv + ag_sup.totaux.bc + ag_sup.totaux.refus + ag_sup.totaux.hors_cible + ag_sup.totaux.vendu }}</strong></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="empty-cell">Aucune donnée de production disponible.</div>
+        {% endif %}
+    </div>
+
+    <!-- CONFIGURATION -->
+    <div id="tab-config" class="tab-content" style="display:none">
+        <h2>Configuration</h2>
+        <form method="post" action="/gestion/config/sauvegarder" class="form-grid">
+            <div class="field-row">
+                <label>Fiches par jour (défaut)</label>
+                <input type="number" name="fiches_par_jour" value="{{ config.fiches_par_jour or 30 }}">
+            </div>
+            <h3>Configuration SMTP</h3>
+            <div class="field-row">
+                <label>Serveur SMTP</label>
+                <input type="text" name="smtp_host" value="{{ config.smtp_host or 'smtp.ionos.fr' }}"
+                       placeholder="smtp.ionos.fr">
+            </div>
+            <div class="field-row">
+                <label>Port SMTP</label>
+                <input type="number" name="smtp_port" value="{{ config.smtp_port or 465 }}">
+            </div>
+            <div class="field-row">
+                <label>SSL (port 465)</label>
+                <select name="smtp_ssl">
+                    <option value="true" {% if config.smtp_ssl != 'false' %}selected{% endif %}>Oui — SSL (port 465)</option>
+                    <option value="false" {% if config.smtp_ssl == 'false' %}selected{% endif %}>Non — STARTTLS (port 587)</option>
+                </select>
+            </div>
+            <div class="field-row">
+                <label>Utilisateur SMTP</label>
+                <input type="email" name="smtp_user" value="{{ config.smtp_user or 'john.nollet@hellostar.be' }}"
+                       placeholder="john.nollet@hellostar.be">
+            </div>
+            <div class="field-row">
+                <label>Mot de passe SMTP</label>
+                <input type="password" name="smtp_password" value="{{ config.smtp_password or '' }}"
+                       placeholder="Mot de passe IONOS">
+            </div>
+            <div class="field-row">
+                <label>Email expéditeur</label>
+                <input type="email" name="smtp_from" value="{{ config.smtp_from or 'john.nollet@hellostar.be' }}"
+                       placeholder="john.nollet@hellostar.be">
+            </div>
+            <div class="field-row">
+                <label>Nom expéditeur</label>
+                <input type="text" name="smtp_from_name" value="{{ config.smtp_from_name or 'HelloVecard' }}">
+            </div>
+            <h3>Scripts d'appel</h3>
+            <div class="field-row field-row-full">
+                <label>Script Call1 — Français</label>
+                <div class="wysiwyg-wrap">
+                    <div class="wysiwyg-toolbar">
+                        <button type="button" onclick="wFmt('fr','bold')"><b>B</b></button>
+                        <button type="button" onclick="wFmt('fr','italic')"><i>I</i></button>
+                        <button type="button" onclick="wFmt('fr','underline')"><u>U</u></button>
+                        <span class="wysiwyg-sep"></span>
+                        <button type="button" onclick="wFmt('fr','insertUnorderedList')">• Liste</button>
+                        <button type="button" onclick="wFmt('fr','insertOrderedList')">1. Liste</button>
+                        <span class="wysiwyg-sep"></span>
+                        <select onchange="wFmtVal('fr','formatBlock',this.value);this.selectedIndex=0">
+                            <option value="">Titre...</option>
+                            <option value="h2">Titre 1</option>
+                            <option value="h3">Titre 2</option>
+                            <option value="p">Normal</option>
+                        </select>
+                        <span class="wysiwyg-sep"></span>
+                        <input type="color" title="Couleur" onchange="wFmtVal('fr','foreColor',this.value)" class="wysiwyg-color">
+                        <button type="button" onclick="wFmt('fr','removeFormat')">✕ Format</button>
+                    </div>
+                    <div id="editor_fr" class="wysiwyg-editor" contenteditable="true" oninput="syncEditor('fr')">{{ config.script_call1_fr or '' }}</div>
+                    <textarea name="script_call1_fr" id="hidden_fr" style="display:none">{{ config.script_call1_fr or '' }}</textarea>
+                </div>
+            </div>
+            <div class="field-row field-row-full">
+                <label>Script Call1 — Español</label>
+                <div class="wysiwyg-wrap">
+                    <div class="wysiwyg-toolbar">
+                        <button type="button" onclick="wFmt('es','bold')"><b>B</b></button>
+                        <button type="button" onclick="wFmt('es','italic')"><i>I</i></button>
+                        <button type="button" onclick="wFmt('es','underline')"><u>U</u></button>
+                        <span class="wysiwyg-sep"></span>
+                        <button type="button" onclick="wFmt('es','insertUnorderedList')">• Lista</button>
+                        <button type="button" onclick="wFmt('es','insertOrderedList')">1. Lista</button>
+                        <span class="wysiwyg-sep"></span>
+                        <select onchange="wFmtVal('es','formatBlock',this.value);this.selectedIndex=0">
+                            <option value="">Título...</option>
+                            <option value="h2">Título 1</option>
+                            <option value="h3">Título 2</option>
+                            <option value="p">Normal</option>
+                        </select>
+                        <span class="wysiwyg-sep"></span>
+                        <input type="color" title="Color" onchange="wFmtVal('es','foreColor',this.value)" class="wysiwyg-color">
+                        <button type="button" onclick="wFmt('es','removeFormat')">✕ Format</button>
+                    </div>
+                    <div id="editor_es" class="wysiwyg-editor" contenteditable="true" oninput="syncEditor('es')">{{ config.script_call1_es or '' }}</div>
+                    <textarea name="script_call1_es" id="hidden_es" style="display:none">{{ config.script_call1_es or '' }}</textarea>
+                </div>
+            </div>
+            <button type="submit" class="btn-primary">💾 Sauvegarder la configuration</button>
+        </form>
+    </div>
+</div>
+
+<!-- Modal modifier agent -->
+<div id="modal-agent" class="modal" style="display:none">
+    <div class="modal-overlay" onclick="closeModal('modal-agent')"></div>
+    <div class="modal-box">
+        <h3>Modifier l'agent</h3>
+        <form method="post" action="/gestion/agent/modifier" class="form-grid" id="form-edit-agent">
+            <input type="hidden" name="agent_id" id="edit-agent-id">
+            <div class="field-row">
+                <label>Nom</label>
+                <input type="text" name="nom" id="edit-nom" required>
+            </div>
+            <div class="field-row">
+                <label>Prénom</label>
+                <input type="text" name="prenom" id="edit-prenom" required>
+            </div>
+            <div class="field-row">
+                <label>Email</label>
+                <input type="email" name="email" id="edit-email" required>
+            </div>
+            <div class="field-row">
+                <label>Rôle</label>
+                <select name="role" id="edit-role">
+                    <option value="agent">Agent (Call1)</option>
+                    <option value="commercial">Commercial (Call2/Agenda)</option>
+                    <option value="superviseur">Superviseur</option>
+                    <option value="onboarding">Onboarding (Call3)</option>
+                    <option value="admin">Admin</option>
+                </select>
+            </div>
+            <div class="field-row">
+                <label>Langue</label>
+                <select name="langue" id="edit-langue">
+                    <option value="fr">Français</option>
+                    <option value="es">Español</option>
+                </select>
+            </div>
+            <div class="field-row">
+                <label>Équipe</label>
+                <select name="equipe_id" id="edit-equipe">
+                    <option value="">— Aucune —</option>
+                    {% for eq in equipes %}
+                    <option value="{{ eq.id }}">{{ eq.nom }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field-row">
+                <label>Nouveau MDP (vide = inchangé)</label>
+                <input type="password" name="mot_de_passe">
+            </div>
+            <div class="field-row">
+                <label>Actif</label>
+                <select name="actif" id="edit-actif">
+                    <option value="1">Oui</option>
+                    <option value="0">Non</option>
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button type="submit" class="btn-primary">Sauvegarder</button>
+                <button type="button" class="btn-secondary" onclick="closeModal('modal-agent')">Annuler</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal modifier campagne -->
+<div id="modal-campagne" class="modal" style="display:none">
+    <div class="modal-overlay" onclick="closeModal('modal-campagne')"></div>
+    <div class="modal-box">
+        <h3>Renommer / modifier la campagne</h3>
+        <form method="post" action="/gestion/campagne/modifier" class="form-grid">
+            <input type="hidden" name="campagne_id" id="edit-campagne-id">
+            <div class="field-row">
+                <label>Nom</label>
+                <input type="text" name="nom" id="edit-campagne-nom" required>
+            </div>
+            <div class="field-row">
+                <label>Description</label>
+                <input type="text" name="description" id="edit-campagne-desc">
+            </div>
+            <div class="field-row">
+                <label>Statut</label>
+                <select name="statut" id="edit-campagne-statut">
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button type="submit" class="btn-primary">Sauvegarder</button>
+                <button type="button" class="btn-secondary" onclick="closeModal('modal-campagne')">Annuler</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Tab navigation
+function showTab(name) {
+    document.querySelectorAll('.tab-content').forEach(t => t.style.display = 'none');
+    document.getElementById('tab-' + name).style.display = 'block';
+    document.querySelectorAll('.section-tabs .tab').forEach(t => t.classList.remove('active'));
+    event.target.classList.add('active');
+}
+
+// Init first tab
+document.addEventListener('DOMContentLoaded', () => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('erreur') === 'code_equipe_existe') {
+        alert("Ce code d'equipe existe deja. Choisissez-en un autre.");
+        params.delete('erreur');
+        const qs = params.toString();
+        history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+    }
+
+    const defaultTab = '{{ "campagnes" if agent.role == "superviseur" else "equipes" }}';
+    const hash = location.hash.replace('#','') || defaultTab;
+    showTabById(hash);
+
+    // Restaurer la position de scroll apres un POST (formulaires assigner/retirer)
+    const savedScroll = sessionStorage.getItem('gestion_scroll');
+    if (savedScroll !== null) {
+        sessionStorage.removeItem('gestion_scroll');
+        window.scrollTo(0, parseInt(savedScroll, 10));
+    }
+    document.documentElement.classList.remove('gestion-restoring');
+});
+
+// Memoriser la position de scroll avant de soumettre un formulaire (POST = rechargement de page)
+document.addEventListener('submit', function(e) {
+    if (e.target.tagName === 'FORM') {
+        sessionStorage.setItem('gestion_scroll', window.scrollY);
+    }
+}, true);
+
+function showTabById(name) {
+    document.querySelectorAll('.tab-content').forEach(t => t.style.display = 'none');
+    const el = document.getElementById('tab-' + name);
+    if (el) el.style.display = 'block';
+}
+
+function togglePanel(id) {
+    const el = document.getElementById(id);
+    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+function openEditAgent(ag) {
+    document.getElementById('edit-agent-id').value = ag.id;
+    document.getElementById('edit-nom').value = ag.nom;
+    document.getElementById('edit-prenom').value = ag.prenom;
+    document.getElementById('edit-email').value = ag.email;
+    document.getElementById('edit-role').value = ag.role;
+    document.getElementById('edit-langue').value = ag.langue || 'fr';
+    document.getElementById('edit-equipe').value = ag.equipe_id || '';
+    document.getElementById('edit-actif').value = ag.actif;
+    document.getElementById('modal-agent').style.display = 'flex';
+}
+
+function openEditCampagne(c) {
+    document.getElementById('edit-campagne-id').value = c.id;
+    document.getElementById('edit-campagne-nom').value = c.nom;
+    document.getElementById('edit-campagne-desc').value = c.description || '';
+    document.getElementById('edit-campagne-statut').value = c.statut;
+    document.getElementById('modal-campagne').style.display = 'flex';
+}
+
+function closeModal(id) {
+    document.getElementById(id).style.display = 'none';
+}
+
+// WYSIWYG editor
+function wFmt(key, cmd) {
+    document.getElementById('editor_' + key).focus();
+    document.execCommand(cmd, false, null);
+    syncEditor(key);
+}
+function wFmtVal(key, cmd, val) {
+    if (!val) return;
+    document.getElementById('editor_' + key).focus();
+    document.execCommand(cmd, false, val);
+    syncEditor(key);
+}
+function syncEditor(key) {
+    document.getElementById('hidden_' + key).value = document.getElementById('editor_' + key).innerHTML;
+}
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('form').forEach(function(form) {
+        form.addEventListener('submit', function() {
+            ['fr','es'].forEach(function(k) {
+                var ed = document.getElementById('editor_' + k);
+                var hid = document.getElementById('hidden_' + k);
+                if (ed && hid) hid.value = ed.innerHTML;
+            });
+        });
+    });
+});
+</script>
+{% endblock %}

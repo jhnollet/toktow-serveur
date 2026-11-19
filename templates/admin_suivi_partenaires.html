@@ -1,0 +1,498 @@
+{% extends "base.html" %}
+{% block title %}Suivi Paiements Partenaires — TOKTOW{% endblock %}
+
+{% block extra_head %}
+<style>
+.suivi-wrap { max-width: 1500px; margin: 0 auto; padding: 20px; }
+.stats-grid { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
+.stat-card { background:#fff;border-radius:10px;padding:14px 20px;box-shadow:0 2px 8px rgba(0,0,0,.08);min-width:160px;flex:1;border-left:4px solid #ccc; }
+.stat-card.vendu{border-color:#28a745}.stat-card.refus{border-color:#dc3545}.stat-card.attente{border-color:#ffc107}.stat-card.total{border-color:#0d6efd}
+.stat-card .val{font-size:28px;font-weight:700;color:#1a1a2e}.stat-card .lbl{font-size:12px;color:#888;margin-top:2px}
+.filter-bar{background:#fff;border-radius:10px;padding:14px 20px;box-shadow:0 2px 8px rgba(0,0,0,.08);margin-bottom:20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.filter-bar select{padding:7px 12px;border:1px solid #ddd;border-radius:6px;font-size:14px;background:#f8f9fa}
+.btn-filtre{padding:7px 16px;background:#1a1a2e;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:14px}
+.btn-reset{padding:7px 12px;background:#e9ecef;color:#555;border:none;border-radius:6px;cursor:pointer;font-size:13px;text-decoration:none}
+.table-wrap{background:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden;margin-bottom:24px}
+.table-titre{padding:14px 20px;font-size:15px;font-weight:700;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead th{background:#f8f9fa;padding:9px 10px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;color:#888;border-bottom:2px solid #eee;white-space:nowrap}
+tbody tr{border-bottom:1px solid #f5f5f5;transition:background .12s}
+tbody tr:hover{background:#fafbff}
+tbody td{padding:9px 10px;vertical-align:middle}
+.badge{padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap}
+.badge-vendu{background:#d4edda;color:#155724}.badge-refus{background:#f8d7da;color:#721c24}
+.badge-paye{background:#cce5ff;color:#004085}.badge-attente{background:#fff3cd;color:#856404}
+.btn-res{padding:3px 8px;border:none;border-radius:4px;font-size:11px;cursor:pointer;font-weight:600;margin-right:3px}
+.btn-vendu{background:#d4edda;color:#155724}.btn-vendu:hover{background:#c3e6cb}
+.btn-refus{background:#f8d7da;color:#721c24}.btn-refus:hover{background:#f5c6cb}
+.chk-vente{width:16px;height:16px;cursor:pointer;accent-color:#28a745}
+.date-fact-ok{color:#28a745;font-weight:700;font-size:11px}
+.date-fact-future{color:#0d6efd;font-size:11px}
+.date-fact-facture{color:#6c757d;font-style:italic;font-size:11px}
+.timeline{font-size:10px;color:#aaa;margin-top:2px}
+.ratio-bar{height:5px;background:#e9ecef;border-radius:3px;margin-top:3px;min-width:60px}
+.ratio-fill{height:100%;background:#28a745;border-radius:3px}
+.rec-ok{color:#28a745;font-weight:700}.rec-non{color:#ddd}
+.btn-listen{padding:3px 9px;border:none;border-radius:4px;font-size:11px;cursor:pointer;font-weight:600;background:#e8f4fd;color:#0d6efd;}
+.btn-listen:hover{background:#cce5ff}
+#audio-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;align-items:center;justify-content:center;}
+#audio-modal.open{display:flex;}
+#audio-box{background:#fff;border-radius:12px;padding:24px 28px;min-width:340px;box-shadow:0 8px 32px rgba(0,0,0,.2);position:relative;}
+#audio-box h4{margin:0 0 14px;font-size:15px;color:#1a1a2e;}
+#audio-box audio{width:100%;}
+#audio-close{position:absolute;top:10px;right:14px;background:none;border:none;font-size:20px;cursor:pointer;color:#aaa;}
+#audio-close:hover{color:#333}
+/* Panneau détail RDV */
+#detail-panel{position:fixed;top:0;right:-480px;width:460px;height:100vh;background:#fff;box-shadow:-4px 0 24px rgba(0,0,0,.15);z-index:8000;transition:right .25s ease;overflow-y:auto;display:flex;flex-direction:column;}
+#detail-panel.open{right:0}
+#detail-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:7999;}
+#detail-overlay.open{display:block}
+.dp-header{padding:18px 20px 14px;background:linear-gradient(135deg,#1a1a2e,#2d2d5e);color:#fff;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.dp-header h3{margin:0;font-size:15px}
+.dp-close{background:none;border:none;color:#fff;font-size:22px;cursor:pointer;line-height:1;opacity:.7}
+.dp-close:hover{opacity:1}
+.dp-body{padding:18px 20px;flex:1}
+.dp-section{margin-bottom:18px}
+.dp-section-title{font-size:10px;font-weight:700;text-transform:uppercase;color:#888;letter-spacing:.5px;margin-bottom:8px;padding-bottom:5px;border-bottom:1px solid #f0f0f0}
+.dp-row{display:flex;gap:8px;margin-bottom:6px;font-size:13px}
+.dp-lbl{color:#888;min-width:110px;flex-shrink:0;font-size:12px}
+.dp-val{color:#1a1a2e;font-weight:500;word-break:break-word}
+.dp-val a{color:#0d6efd;text-decoration:none}
+.dp-val a:hover{text-decoration:underline}
+.dp-comment{background:#f8f9fa;border-radius:6px;padding:10px 12px;font-size:13px;color:#333;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.dp-badge{padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
+.row-clickable{cursor:pointer}
+.row-clickable:hover{background:#f0f4ff !important}
+.empty-msg{text-align:center;padding:40px;color:#aaa}
+.badge-emise{background:#fff3cd;color:#856404}
+.badge-payee{background:#d4edda;color:#155724}
+.btn-payee{padding:5px 12px;background:linear-gradient(135deg,#28a745,#20963a);color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap}
+.btn-payee:hover{background:linear-gradient(135deg,#20963a,#155724)}
+.fact-row-payee{background:#f0fff4 !important}
+.fact-row-payee td{opacity:.75}
+</style>
+{% endblock %}
+
+{% block screen_name %}Suivi Partenaires{% endblock %}
+
+{% block content %}
+<div class="suivi-wrap">
+
+<!-- Bande controle semaine facturation -->
+<div style="background:linear-gradient(135deg,#1a1a2e,#2d2d5e);border-radius:12px;padding:16px 24px;margin-bottom:24px;color:#fff;display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
+  <div style="font-size:13px;font-weight:700;color:#a0aec0;white-space:nowrap;">
+    FACTURATION<br>
+    <span style="font-size:20px;color:#fff;">SEM {{ sem_num }}</span>
+    <div style="font-size:10px;color:#718096;margin-top:1px;">{{ sem_debut[8:10] }}/{{ sem_debut[5:7] }} &rarr; {{ sem_fin[8:10] }}/{{ sem_fin[5:7] }}</div>
+  </div>
+  <div style="width:1px;height:48px;background:rgba(255,255,255,.15);"></div>
+  <div style="text-align:center;">
+    <div style="font-size:22px;font-weight:700;">{{ ctrl.total or 0 }}</div>
+    <div style="font-size:10px;color:#a0aec0;">RDV validés</div>
+  </div>
+  <div style="text-align:center;">
+    <div style="font-size:22px;font-weight:700;color:#68d391;">{{ ctrl.ventes_ok or 0 }}</div>
+    <div style="font-size:10px;color:#a0aec0;">Ventes OK</div>
+  </div>
+  <div style="text-align:center;">
+    <div style="font-size:22px;font-weight:700;color:#fc8181;">{{ ctrl.refus or 0 }}</div>
+    <div style="font-size:10px;color:#a0aec0;">Refus</div>
+  </div>
+  <div style="text-align:center;">
+    <div style="font-size:22px;font-weight:700;color:#f6ad55;">{{ ctrl.en_attente or 0 }}</div>
+    <div style="font-size:10px;color:#a0aec0;">En attente</div>
+  </div>
+  <div style="width:1px;height:48px;background:rgba(255,255,255,.15);"></div>
+  {% set pool_autres = (ctrl.pool_total or 0) - (ctrl.pool_sem or 0) %}
+  <div style="background:rgba(255,255,255,.08);border-radius:8px;padding:10px 16px;">
+    <div style="font-size:12px;color:#a0aec0;margin-bottom:4px;">Pool facturable total</div>
+    <div style="font-size:24px;font-weight:700;color:#63b3ed;">{{ ctrl.pool_total or 0 }}</div>
+    <div style="font-size:11px;margin-top:3px;">
+      <span style="color:#68d391;">{{ ctrl.pool_sem or 0 }} de sem {{ sem_num }}</span>
+      {% if pool_autres > 0 %}
+      &nbsp;+ <span style="color:#f6ad55;">{{ pool_autres }} d'autres sem.</span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+  <h2 style="margin:0;font-size:20px;color:#1a1a2e;">Suivi Paiements Partenaires</h2>
+  <a href="/admin/exports-csv" style="padding:8px 16px;background:#e8f4fd;color:#0d6efd;border-radius:8px;font-size:13px;font-weight:700;text-decoration:none;">📁 Dossier exports CSV</a>
+</div>
+
+{% set total_g   = rdvs|length %}
+{% set vok_g     = rdvs|selectattr('vente_ok','equalto',1)|list|length %}
+{% set refus_g   = rdvs|selectattr('resultat','equalto','refus')|list|length %}
+{% set attente_g = rdvs|selectattr('resultat','none')|list|length %}
+
+<div class="stats-grid">
+  <div class="stat-card total"><div class="val">{{ total_g }}</div><div class="lbl">RDV validés total</div></div>
+  <div class="stat-card vendu"><div class="val">{{ vok_g }}</div><div class="lbl">Ventes OK confirmées</div></div>
+  <div class="stat-card refus"><div class="val">{{ refus_g }}</div><div class="lbl">Refus</div></div>
+  <div class="stat-card attente"><div class="val">{{ attente_g }}</div><div class="lbl">En attente de statut</div></div>
+</div>
+
+{% if not filtre_centre %}
+<div class="table-wrap">
+  <div class="table-titre">Synthèse par centre <span style="font-size:12px;color:#aaa;font-weight:400;">Cliquez pour filtrer</span></div>
+  <table>
+    <thead><tr><th>Centre</th><th>Total</th><th>Ventes OK</th><th>Refus</th><th>En attente</th><th>Taux conv.</th><th>Lots possibles</th></tr></thead>
+    <tbody>
+    {% for s in stats %}{% if s.total > 0 %}
+    <tr style="cursor:pointer" onclick="location.href='/admin/suivi-partenaires?centre_id={{ s.id }}'">
+      <td><strong>{{ s.nom_societe }}</strong></td>
+      <td>{{ s.total }}</td>
+      <td><span class="badge badge-vendu">{{ s.vendus }}</span></td>
+      <td><span class="badge badge-refus">{{ s.refus }}</span></td>
+      <td><span class="badge badge-attente">{{ s.en_attente }}</span></td>
+      <td>{% if s.total > 0 %}{% set taux=((s.vendus/s.total)*100)|round(0)|int %}{{ taux }}%
+        <div class="ratio-bar"><div class="ratio-fill" style="width:{{ taux }}%"></div></div>
+        {% else %}—{% endif %}</td>
+      <td>{% set lots=(s.vendus//2) %}{% if lots>0 %}<strong style="color:#0d6efd;">{{ lots }} lot{% if lots>1 %}s{% endif %}</strong>{% else %}<span style="color:#ccc">—</span>{% endif %}</td>
+    </tr>
+    {% endif %}{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if factures %}
+<div class="table-wrap">
+  <div class="table-titre">
+    💶 Factures partenaires
+    <span style="font-size:12px;color:#aaa;font-weight:400;">{{ factures|length }} facture{% if factures|length > 1 %}s{% endif %}</span>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th><th>Centre</th><th>N° Facture</th><th>Date émission</th>
+        <th>Composition</th><th>Niveau</th><th style="text-align:right">Montant</th>
+        <th style="text-align:center">Statut</th><th style="text-align:center">Action</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for f in factures %}
+    <tr id="fact-row-{{ f.id }}" {% if f.statut == 'payee' %}class="fact-row-payee"{% endif %}>
+      <td style="color:#bbb;font-size:10px">{{ f.id }}</td>
+      <td><strong style="font-size:11px">{{ f.centre_nom or '—' }}</strong></td>
+      <td style="font-weight:600;color:#1a1a2e">{{ f.num_facture }}</td>
+      <td>{{ f.date_emission[8:10] }}/{{ f.date_emission[5:7] }}/{{ f.date_emission[:4] }}</td>
+      <td style="font-size:11px">
+        <span style="color:#28a745;font-weight:600">{{ f.nb_vendus }} vente{% if f.nb_vendus > 1 %}s{% endif %}</span>
+        + <span style="color:#dc3545">{{ f.nb_refus }} refus</span>
+      </td>
+      <td style="font-size:11px;font-weight:700;text-transform:capitalize">{{ f.niveau }}</td>
+      <td style="text-align:right;font-weight:700;font-size:14px;color:#1a1a2e">{{ f.montant }}€</td>
+      <td style="text-align:center" id="fact-statut-{{ f.id }}">
+        {% if f.statut == 'payee' %}
+          <span class="badge badge-payee">✅ Payée</span>
+        {% else %}
+          <span class="badge badge-emise">📄 Émise</span>
+        {% endif %}
+      </td>
+      <td style="text-align:center">
+        {% if f.statut != 'payee' %}
+        <button class="btn-payee" onclick="marquerPayee({{ f.id }})">💶 Marquer payée</button>
+        {% else %}
+        <span style="color:#aaa;font-size:11px">—</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div class="filter-bar">
+  <form method="get" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <select name="centre_id">
+      <option value="">— Tous les centres —</option>
+      {% for c in centres %}<option value="{{ c.id }}" {% if filtre_centre==c.id %}selected{% endif %}>{{ c.nom_societe }}</option>{% endfor %}
+    </select>
+    <button class="btn-filtre" type="submit">Filtrer</button>
+    {% if filtre_centre %}<a href="/admin/suivi-partenaires" class="btn-reset">Réinitialiser</a>{% endif %}
+  </form>
+  <span style="margin-left:auto;font-size:13px;color:#888">{{ rdvs|length }} RDV</span>
+</div>
+
+<div class="table-wrap">
+  <div class="table-titre">RDV Validés</div>
+  {% if rdvs %}
+  <table>
+    <thead>
+      <tr>
+        <th>#</th><th>Date RDV</th><th>Sem.</th><th>Centre</th><th>Agent</th>
+        <th>Contact / Société</th><th>Commercial</th><th>Enreg.</th>
+        <th>Résultat</th><th style="text-align:center">Vente OK</th>
+        <th>Date facturation</th><th>Facture</th><th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in rdvs %}
+    {% set est_facture = r.facture_id is not none %}
+    <tr id="row-{{ r.id }}" class="row-clickable" {% if est_facture %}style="opacity:.65"{% endif %} onclick="ouvrirDetail({{ r.id }}, event)">
+      <td style="color:#bbb;font-size:10px">{{ r.id }}</td>
+      <td>{{ r.date_rdv[8:10] }}/{{ r.date_rdv[5:7] }}/{{ r.date_rdv[:4] }}
+          <div class="timeline">{{ r.heure_rdv }}</div></td>
+      <td style="font-size:11px;color:#888">S{{ r.date_rdv[5:7]|int }}</td>
+      <td><a href="/admin/suivi-partenaires?centre_id={{ r.centre_id }}"
+             style="color:#0d6efd;text-decoration:none;font-weight:600;font-size:11px">{{ r.centre_nom or '—' }}</a></td>
+      <td style="font-size:11px">{{ r.agent_nom or '—' }}</td>
+      <td><div style="font-weight:600">{{ r.nom_societe_prospect or '—' }}</div>
+          <div class="timeline">{{ r.prenom_contact or '' }} {{ r.nom_contact or '' }}</div></td>
+      <td style="font-size:11px">{{ r.commercial_nom or '—' }}</td>
+      <td style="text-align:center">{% if r.enregistrement_path %}<button class="btn-listen" onclick="ecouterRdv({{ r.id }}, '{{ r.enregistrement_path }}')">▶ Écouter</button>{% else %}<span class="rec-non">✗</span>{% endif %}</td>
+      <td id="res-{{ r.id }}">
+        {% if r.resultat == 'vendu' %}<span class="badge badge-vendu">✅ Vendu</span>
+          {% if r.resultat_at %}<div class="timeline">confirmé {{ r.resultat_at[:10] }}</div>{% endif %}
+        {% elif r.resultat == 'refus' %}<span class="badge badge-refus">✗ Refus</span>
+          {% if r.resultat_at %}<div class="timeline">{{ r.resultat_at[:10] }}</div>{% endif %}
+        {% elif r.resultat == 'paye' %}<span class="badge badge-paye">💶 Payé</span>
+        {% else %}<span class="badge badge-attente">⏳ En attente</span>{% endif %}
+      </td>
+      <td style="text-align:center" id="vok-{{ r.id }}">
+        {% if r.resultat == 'vendu' or r.vente_ok %}
+        <input type="checkbox" class="chk-vente"
+               {% if r.vente_ok %}checked{% endif %}
+               {% if est_facture %}disabled{% endif %}
+               onchange="toggleVenteOk({{ r.id }}, this.checked)">
+        {% else %}<span style="color:#ddd;font-size:11px">—</span>{% endif %}
+      </td>
+      <td id="fact-{{ r.id }}">
+        {% if est_facture %}<span class="date-fact-facture">📄 {{ r.num_facture }}</span>
+        {% elif r.date_facturation %}
+          {% if r.date_facturation <= today_iso %}
+          <span class="date-fact-ok">✅ {{ r.date_facturation[8:10] }}/{{ r.date_facturation[5:7] }}</span>
+          {% else %}
+          <span class="date-fact-future">⏳ {{ r.date_facturation[8:10] }}/{{ r.date_facturation[5:7] }}/{{ r.date_facturation[:4] }}</span>
+          {% endif %}
+        {% else %}<span style="color:#ddd">—</span>{% endif %}
+      </td>
+      <td style="font-size:11px;color:#888">
+        {% if r.facture_statut == 'payee' %}💶 Soldé
+        {% elif r.facture_statut == 'emise' %}📄 Émise
+        {% else %}—{% endif %}
+      </td>
+      <td style="white-space:nowrap">
+        {% if not est_facture and r.resultat != 'paye' %}
+        <button class="btn-res btn-vendu" onclick="setResultat({{ r.id }},'vendu')">✅</button>
+        <button class="btn-res btn-refus" onclick="setResultat({{ r.id }},'refus')">✗</button>
+        {% endif %}
+        <a href="/admin/rdv-partenaires/export-csv/{{ r.id }}" target="_blank" class="btn-res" style="background:#6c757d;color:#fff;font-size:11px;text-decoration:none;" onclick="event.stopPropagation()">⬇ CSV</a>
+        <a href="https://hellovecard.com/demo/creer/" target="_blank" class="btn-res" style="background:linear-gradient(135deg,#0d6efd,#0056b3);color:#fff;font-size:11px;text-decoration:none;" onclick="event.stopPropagation()">✨ Démo</a>
+        <a href="https://hellovecard.com/creer/" target="_blank" class="btn-res" style="background:linear-gradient(135deg,#28a745,#1a7a32);color:#fff;font-size:11px;text-decoration:none;" onclick="event.stopPropagation()">✅ Définitif</a>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-msg">Aucun RDV validé à afficher.</div>
+  {% endif %}
+</div>
+</div>
+
+<!-- Overlay détail -->
+<div id="detail-overlay" onclick="fermerDetail()"></div>
+
+<!-- Panneau détail RDV -->
+<div id="detail-panel">
+  <div class="dp-header">
+    <h3 id="dp-titre">Détail RDV</h3>
+    <button class="dp-close" onclick="fermerDetail()">✕</button>
+  </div>
+  <div class="dp-body" id="dp-body">
+    <div style="text-align:center;padding:40px;color:#aaa">Chargement…</div>
+  </div>
+</div>
+
+<!-- Modal audio -->
+<div id="audio-modal">
+  <div id="audio-box">
+    <button id="audio-close" onclick="fermerAudio()">✕</button>
+    <h4 id="audio-titre">Enregistrement RDV</h4>
+    <audio id="audio-player" controls></audio>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const TODAY = '{{ today_iso }}';
+
+async function setResultat(rdvId, resultat) {
+    const fd = new FormData();
+    fd.append('rdv_id', rdvId); fd.append('resultat', resultat);
+    const r = await fetch('/admin/rdv-partenaires/resultat', {method:'POST', body:fd});
+    const j = await r.json();
+    if (!j.ok) { alert(j.msg || 'Erreur'); return; }
+    // Afficher checkbox vente_ok si vendu
+    if (resultat === 'vendu') {
+        document.getElementById('res-'+rdvId).innerHTML = '<span class="badge badge-vendu">✅ Vendu</span>';
+        document.getElementById('vok-'+rdvId).innerHTML = '<input type="checkbox" class="chk-vente" onchange="toggleVenteOk('+rdvId+', this.checked)">';
+    } else {
+        location.reload();
+    }
+}
+
+async function marquerPayee(factureId) {
+    if (!confirm('Confirmer le paiement de cette facture ?')) return;
+    const r = await fetch('/admin/factures/marquer-payee', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({facture_id: factureId})
+    });
+    const j = await r.json();
+    if (!j.ok) { alert(j.msg || 'Erreur'); return; }
+    const row = document.getElementById('fact-row-'+factureId);
+    if (row) row.classList.add('fact-row-payee');
+    const statut = document.getElementById('fact-statut-'+factureId);
+    if (statut) statut.innerHTML = '<span class="badge badge-payee">✅ Payée</span>';
+    const btn = row ? row.querySelector('.btn-payee') : null;
+    if (btn) btn.outerHTML = '<span style="color:#aaa;font-size:11px">—</span>';
+}
+
+async function ouvrirDetail(rdvId, event) {
+    // Ne pas ouvrir si on clique sur un bouton/checkbox dans la ligne
+    if (event.target.closest('button, input, a')) return;
+    document.getElementById('dp-titre').textContent = 'RDV #' + rdvId;
+    document.getElementById('dp-body').innerHTML = '<div style="text-align:center;padding:40px;color:#aaa">Chargement…</div>';
+    document.getElementById('detail-panel').classList.add('open');
+    document.getElementById('detail-overlay').classList.add('open');
+
+    const resp = await fetch('/admin/rdv-partenaires/detail/' + rdvId);
+    const json = await resp.json();
+    if (!json.ok) { document.getElementById('dp-body').innerHTML = '<p style="color:red">Erreur : ' + (json.msg||'?') + '</p>'; return; }
+    const r = json.rdv;
+
+    function val(v) { return v || '—'; }
+    function badge(resultat) {
+        const map = {vendu:'badge-vendu',refus:'badge-refus',paye:'badge-paye',null:'badge-attente'};
+        const labels = {vendu:'✅ Vendu',refus:'✗ Refus',paye:'💶 Payé'};
+        const cls = map[resultat] || 'badge-attente';
+        const lbl = labels[resultat] || '⏳ En attente';
+        return '<span class="dp-badge '+cls+'">'+lbl+'</span>';
+    }
+    function statBadge(s) {
+        const m = {valide:'badge-vendu',confirme:'badge-paye',reserve:'badge-attente'};
+        return '<span class="dp-badge '+(m[s]||'badge-attente')+'">'+s+'</span>';
+    }
+
+    let html = '';
+
+    // — Infos RDV —
+    html += '<div class="dp-section">';
+    html += '<div class="dp-section-title">Rendez-vous</div>';
+    html += '<div class="dp-row"><span class="dp-lbl">Date / Heure</span><span class="dp-val">'+val(r.date_rdv&&r.date_rdv.slice(8,10)+'/'+r.date_rdv.slice(5,7)+'/'+r.date_rdv.slice(0,4))+' à '+val(r.heure_rdv)+'</span></div>';
+    html += '<div class="dp-row"><span class="dp-lbl">Statut</span><span class="dp-val">'+statBadge(r.statut)+'</span></div>';
+    html += '<div class="dp-row"><span class="dp-lbl">Résultat</span><span class="dp-val">'+badge(r.resultat)+'</span></div>';
+    html += '<div class="dp-row"><span class="dp-lbl">Centre</span><span class="dp-val">'+val(r.centre_nom)+'</span></div>';
+    html += '<div class="dp-row"><span class="dp-lbl">Agent TA</span><span class="dp-val">'+val(r.agent_nom)+'</span></div>';
+    html += '<div class="dp-row"><span class="dp-lbl">Commercial</span><span class="dp-val">'+val(r.commercial_nom)+'</span></div>';
+    html += '</div>';
+
+    // — Contact prospect —
+    html += '<div class="dp-section">';
+    html += '<div class="dp-section-title">Contact prospect</div>';
+    html += '<div class="dp-row"><span class="dp-lbl">Nom / Prénom</span><span class="dp-val">'+val(r.prenom_contact)+' '+val(r.nom_contact)+'</span></div>';
+    html += '<div class="dp-row"><span class="dp-lbl">Société</span><span class="dp-val">'+val(r.nom_societe_prospect)+'</span></div>';
+    if (r.tel_fixe) html += '<div class="dp-row"><span class="dp-lbl">Tél fixe</span><span class="dp-val"><a href="tel:'+r.tel_fixe+'">'+r.tel_fixe+'</a></span></div>';
+    if (r.tel_portable) html += '<div class="dp-row"><span class="dp-lbl">Tél portable</span><span class="dp-val"><a href="tel:'+r.tel_portable+'">'+r.tel_portable+'</a></span></div>';
+    if (r.email_prospect) html += '<div class="dp-row"><span class="dp-lbl">Email</span><span class="dp-val"><a href="mailto:'+r.email_prospect+'">'+r.email_prospect+'</a></span></div>';
+    html += '</div>';
+
+    // — Commentaire —
+    if (r.commentaire) {
+        html += '<div class="dp-section">';
+        html += '<div class="dp-section-title">Commentaire TA</div>';
+        html += '<div class="dp-comment">'+r.commentaire+'</div>';
+        html += '</div>';
+    }
+
+    // — HLR —
+    if (r.hlr_valide || r.hlr_operateur) {
+        html += '<div class="dp-section">';
+        html += '<div class="dp-section-title">HLR Lookup</div>';
+        if (r.hlr_valide !== null) html += '<div class="dp-row"><span class="dp-lbl">Valide</span><span class="dp-val">'+(r.hlr_valide ? '✅ Oui' : '✗ Non')+'</span></div>';
+        if (r.hlr_operateur) html += '<div class="dp-row"><span class="dp-lbl">Opérateur</span><span class="dp-val">'+r.hlr_operateur+'</span></div>';
+        if (r.hlr_type) html += '<div class="dp-row"><span class="dp-lbl">Type</span><span class="dp-val">'+r.hlr_type+'</span></div>';
+        html += '</div>';
+    }
+
+    // — Enregistrement —
+    html += '<div class="dp-section">';
+    html += '<div class="dp-section-title">Enregistrement audio</div>';
+    if (r.enregistrement_path) {
+        html += '<button class="btn-listen" style="font-size:13px;padding:6px 14px" onclick="ecouterRdv('+r.id+',\''+r.enregistrement_path+'\')">▶ Écouter l\'enregistrement</button>';
+    } else {
+        html += '<span style="color:#aaa;font-size:13px">Aucun enregistrement uploadé</span>';
+    }
+    html += '</div>';
+
+    // — Dates —
+    html += '<div class="dp-section">';
+    html += '<div class="dp-section-title">Dates système</div>';
+    if (r.reserve_at) html += '<div class="dp-row"><span class="dp-lbl">Réservé le</span><span class="dp-val">'+r.reserve_at.slice(0,16).replace('T',' ')+'</span></div>';
+    if (r.valide_at) html += '<div class="dp-row"><span class="dp-lbl">Validé le</span><span class="dp-val">'+r.valide_at.slice(0,16).replace('T',' ')+'</span></div>';
+    if (r.confirmation_envoyee_at) html += '<div class="dp-row"><span class="dp-lbl">Confirmation</span><span class="dp-val">'+r.confirmation_envoyee_at.slice(0,16).replace('T',' ')+'</span></div>';
+    if (r.date_facturation) html += '<div class="dp-row"><span class="dp-lbl">Facturable le</span><span class="dp-val">'+r.date_facturation.slice(8,10)+'/'+r.date_facturation.slice(5,7)+'/'+r.date_facturation.slice(0,4)+'</span></div>';
+    html += '</div>';
+
+    document.getElementById('dp-body').innerHTML = html;
+    document.getElementById('dp-titre').textContent = 'RDV #' + r.id + ' — ' + val(r.nom_societe_prospect||((r.prenom_contact||'')+' '+(r.nom_contact||'')));
+}
+function fermerDetail() {
+    document.getElementById('detail-panel').classList.remove('open');
+    document.getElementById('detail-overlay').classList.remove('open');
+}
+
+function creerProfil(rdvId, type) {
+    event.stopPropagation();
+    const urls = {
+        demo:      'https://hellovecard.com/demo/creer/',
+        definitif: 'https://hellovecard.com/creer/',
+    };
+    window.open('/admin/rdv-partenaires/export-csv/' + rdvId, '_blank');
+    window.open(urls[type], '_blank');
+}
+
+function ecouterRdv(rdvId, filename) {
+    const player = document.getElementById('audio-player');
+    player.src = '/admin/rdv-partenaires/enregistrement/' + rdvId;
+    document.getElementById('audio-titre').textContent = 'Enregistrement RDV #' + rdvId + ' — ' + filename;
+    document.getElementById('audio-modal').classList.add('open');
+    player.play();
+}
+function fermerAudio() {
+    const player = document.getElementById('audio-player');
+    player.pause();
+    player.src = '';
+    document.getElementById('audio-modal').classList.remove('open');
+}
+document.getElementById('audio-modal').addEventListener('click', function(e) {
+    if (e.target === this) fermerAudio();
+});
+
+async function toggleVenteOk(rdvId, checked) {
+    const fd = new FormData();
+    fd.append('rdv_id', rdvId); fd.append('vente_ok', checked ? 1 : 0);
+    const r = await fetch('/admin/rdv-partenaires/vente-ok', {method:'POST', body:fd});
+    const j = await r.json();
+    if (!j.ok) { alert(j.msg || 'Erreur'); return; }
+    const factCell = document.getElementById('fact-'+rdvId);
+    if (checked && j.date_facturation) {
+        const d = j.date_facturation;
+        if (d <= TODAY) {
+            factCell.innerHTML = '<span class="date-fact-ok">✅ '+d.slice(8,10)+'/'+d.slice(5,7)+'</span>';
+        } else {
+            factCell.innerHTML = '<span class="date-fact-future">⏳ '+d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4)+'</span>';
+        }
+    } else {
+        factCell.innerHTML = '<span style="color:#ddd">—</span>';
+    }
+}
+</script>
+{% endblock %}

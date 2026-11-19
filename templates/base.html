@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}TOKTOW CRM{% endblock %}</title>
+    <link rel="stylesheet" href="/static/css/style.css?v=20261028ville">
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+
+<!-- Frise défilante -->
+<div class="frise-container">
+    <div class="frise-text">
+        🚀 TOKTOW — Plateforme de téléprospection HelloVecard Belgium &nbsp;&nbsp;|&nbsp;&nbsp;
+        💼 Cartes de visite NFC digitales pour agences immobilières &nbsp;&nbsp;|&nbsp;&nbsp;
+        🏆 Solutions premium pour professionnels de l'immobilier &nbsp;&nbsp;|&nbsp;&nbsp;
+        📱 HelloVecard.com — Votre image digitale professionnelle &nbsp;&nbsp;|&nbsp;&nbsp;
+        ⭐ Belgique • France • Espagne — En expansion &nbsp;&nbsp;|&nbsp;&nbsp;
+        🔥 TOKTOW CRM — Performez chaque jour &nbsp;&nbsp;|&nbsp;&nbsp;
+    </div>
+</div>
+
+<!-- Header principal -->
+<header class="main-header {% block header_class %}header-admin{% endblock %}">
+    <div class="header-inner">
+        <div class="header-logo">
+            <span class="logo-text">TOKTOW</span>
+            <span class="logo-sub">{% block screen_name %}CRM{% endblock %}</span>
+        </div>
+        {% if agent and agent.role in ('admin', 'superviseur') %}
+        <button class="burger-btn" id="burgerBtn" aria-label="Menu">
+            <span></span><span></span><span></span>
+        </button>
+        {% endif %}
+        {% if agent %}
+        <nav class="header-nav" id="headerNav">
+            {% block nav %}
+            {% if agent.role == 'admin' %}
+            <a href="/recap-john" class="nav-link {% if request.url.path.startswith('/recap-john') %}active{% endif %}">Dashboard</a>
+            <a href="/call1/prod" class="nav-link {% if request.url.path.startswith('/call1/prod') %}active{% endif %}">Call1</a>
+            <a href="/call1/eloise-liste" class="nav-link {% if request.url.path.startswith('/call1/eloise-liste') %}active{% endif %}">Éloïse</a>
+            <a href="/call2/rappel-list" class="nav-link {% if request.url.path.startswith('/call2') %}active{% endif %}">Call2</a>
+            <a href="/call3/prod" class="nav-link {% if request.url.path.startswith('/call3') %}active{% endif %}">Call3</a>
+            <a href="/stock" class="nav-link {% if request.url.path.startswith('/stock') %}active{% endif %}">Stock</a>
+            <a href="/garage" class="nav-link {% if request.url.path.startswith('/garage') %}active{% endif %}">Garage</a>
+            <a href="/gestion" class="nav-link {% if request.url.path.startswith('/gestion') %}active{% endif %}">Gestion</a>
+            <a href="/admin/import-campagne" class="nav-link {% if request.url.path.startswith('/admin/import-campagne') %}active{% endif %}">Import</a>
+            <a href="/dossiers" class="nav-link {% if request.url.path.startswith('/dossiers') %}active{% endif %}">Dossiers</a>
+            <a href="/superviseur/listing" class="nav-link {% if request.url.path.startswith('/superviseur/listing') %}active{% endif %}">Listing</a>
+            <a href="/admin/centres" class="nav-link {% if request.url.path.startswith('/admin/centres') %}active{% endif %}">Partenaires<span class="nav-pending-badge" id="pending-badge" style="display:none"></span></a>
+            <a href="/admin/rdvs-partenaires" class="nav-link {% if request.url.path.startswith('/admin/rdvs-partenaires') %}active{% endif %}">RDV Partenaires</a>
+            <a href="/partenaire/suivi-rdv" class="nav-link {% if request.url.path.startswith('/partenaire/suivi-rdv') %}active{% endif %}">Suivi RDV</a>
+            <a href="/admin/suivi-partenaires" class="nav-link {% if request.url.path.startswith('/admin/suivi-partenaires') %}active{% endif %}">Suivi Paiements</a>
+            <a href="/presence" class="nav-link {% if request.url.path.startswith('/presence') %}active{% endif %}">Présence</a>
+            <a href="/stats-live" class="nav-link {% if request.url.path.startswith('/stats-live') %}active{% endif %}">Stats Live</a>
+            {% elif agent.role == 'superviseur' %}
+            <a href="/call1/prod" class="nav-link {% if '/prod' in request.url.path %}active{% endif %}">Production</a>
+            <a href="/call1/recap" class="nav-link {% if '/recap' in request.url.path %}active{% endif %}">Récap équipe</a>
+            <a href="/call1/eloise-liste" class="nav-link {% if request.url.path.startswith('/call1/eloise-liste') %}active{% endif %}">Éloïse</a>
+            <a href="/presence" class="nav-link {% if request.url.path.startswith('/presence') %}active{% endif %}">Présence</a>
+            <a href="/stats-live" class="nav-link {% if request.url.path.startswith('/stats-live') %}active{% endif %}">Stats Live</a>
+            <a href="/admin/centres" class="nav-link {% if request.url.path.startswith('/admin/centres') %}active{% endif %}">Partenaires<span class="nav-pending-badge" id="pending-badge" style="display:none"></span></a>
+            <a href="/admin/rdvs-partenaires" class="nav-link {% if request.url.path.startswith('/admin/rdvs-partenaires') %}active{% endif %}">RDV Partenaires</a>
+            <a href="/partenaire/suivi-rdv" class="nav-link {% if request.url.path.startswith('/partenaire/suivi-rdv') %}active{% endif %}">Suivi RDV</a>
+            <a href="/partenaire/agenda" class="nav-link {% if request.url.path.startswith("/partenaire/agenda") %}active{% endif %}">Agenda Partenaire</a>
+            {% elif agent.role == 'agent' %}
+            <a href="/call1/prod" class="nav-link {% if '/prod' in request.url.path %}active{% endif %}">Production</a>
+            <a href="/call1/recap" class="nav-link {% if '/recap' in request.url.path %}active{% endif %}">Mon récap</a>
+            {% elif agent.role == 'onboarding' %}
+            <a href="/call3/prod" class="nav-link {% if '/prod' in request.url.path %}active{% endif %}">Onboarding</a>
+            <a href="/call3/recap" class="nav-link {% if '/recap' in request.url.path %}active{% endif %}">Récap</a>
+            {% endif %}
+            {% endblock %}
+        </nav>
+        <div class="header-user">
+            <span class="user-name">{{ agent.prenom }} {{ agent.nom }}</span>
+            <span class="user-role badge-{{ agent.role }}">{{ agent.role }}</span>
+            <a href="/logout" class="btn-logout">Déconnexion</a>
+        </div>
+        {% endif %}
+    </div>
+</header>
+
+<!-- Contenu principal -->
+<main class="main-content">
+    {% block content %}{% endblock %}
+</main>
+
+<script src="/static/js/app.js"></script>
+{% block extra_js %}{% endblock %}
+
+{% if agent and agent.role in ('admin', 'superviseur') %}
+<script>
+(function() {
+    var btn = document.getElementById('burgerBtn');
+    var nav = document.getElementById('headerNav');
+    if (!btn || !nav) return;
+    btn.addEventListener('click', function() {
+        var open = nav.classList.toggle('nav-open');
+        btn.classList.toggle('burger-open', open);
+    });
+    document.addEventListener('click', function(e) {
+        if (!btn.contains(e.target) && !nav.contains(e.target)) {
+            nav.classList.remove('nav-open');
+            btn.classList.remove('burger-open');
+        }
+    });
+})();
+</script>
+{% endif %}
+
+{% if agent %}
+<script>
+// Heartbeat toutes les 2 minutes pour tracker la présence
+(function() {
+    function ping() {
+        fetch('/api/heartbeat', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    }
+    ping();
+    setInterval(ping, 120000);
+})();
+</script>
+{% endif %}
+
+<script>
+(async () => {
+    try {
+        const r = await fetch('/admin/centres/pending-count');
+        if (!r.ok) return;
+        const d = await r.json();
+        if (d.count > 0) {
+            document.querySelectorAll('#pending-badge').forEach(el => {
+                el.textContent = d.count;
+                el.style.display = 'inline-flex';
+            });
+        }
+    } catch(e) {}
+})();
+</script>
+</body>
+</html>

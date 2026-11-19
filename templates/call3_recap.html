@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Récap Call3 — TOKTOW{% endblock %}
+{% block body_class %}body-call3{% endblock %}
+{% block header_class %}header-call3{% endblock %}
+{% block screen_name %}CALL 3 — Récapitulatif onboarding{% endblock %}
+
+{% block content %}
+<div class="recap-container">
+    <h1 class="page-title">Récapitulatif onboarding</h1>
+
+    <div class="stats-top-row">
+        <div class="stat-card stat-orange">
+            <div class="stat-val">{{ stats.en_attente }}</div>
+            <div class="stat-title">Payés — À traiter</div>
+        </div>
+        <div class="stat-card stat-yellow">
+            <div class="stat-val">{{ stats.en_attente_photos }}</div>
+            <div class="stat-title">En attente photos</div>
+        </div>
+        <div class="stat-card stat-blue">
+            <div class="stat-val">{{ stats.profils_crees }}</div>
+            <div class="stat-title">Profils créés</div>
+        </div>
+        <div class="stat-card stat-green">
+            <div class="stat-val">{{ stats.dossiers_termines }}</div>
+            <div class="stat-title">Dossiers terminés</div>
+        </div>
+    </div>
+
+    <div class="table-section">
+        <h2>Dossiers en cours et récents</h2>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Agence</th>
+                    <th>Contact</th>
+                    <th>Pack</th>
+                    <th>Profils encodés</th>
+                    <th>Statut</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in recent %}
+                <tr>
+                    <td>{{ row.nom_agence }}</td>
+                    <td>{{ row.nom_contact or '—' }}</td>
+                    <td>{{ row.pack_commande or '—' }}</td>
+                    <td>{{ row.nb_profils_encodes }}</td>
+                    <td>
+                        <span class="status-badge status-{{ row.statut_actuel }}">
+                            {% if row.statut_actuel == 'en_attente_photos' %}📸 En attente photos
+                            {% elif row.statut_actuel == 'profils_crees' %}✓ Profils créés
+                            {% elif row.statut_actuel == 'dossier_termine' %}🏁 Terminé
+                            {% else %}{{ row.statut_actuel }}
+                            {% endif %}
+                        </span>
+                    </td>
+                    <td>{{ (row.date_appel or '')[:10] }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty-cell">Aucun dossier</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="recap-nav">
+        <a href="/call3/prod" class="btn-primary">← Retour production</a>
+    </div>
+</div>
+{% endblock %}

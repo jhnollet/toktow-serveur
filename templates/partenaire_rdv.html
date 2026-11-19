@@ -1,0 +1,608 @@
+{% extends "base.html" %}
+{% block title %}Mes RDV — TOKTOW{% endblock %}
+{% block screen_name %}MES RDV{% endblock %}
+{% block header_class %}header-call2{% endblock %}
+{% block body_class %}body-call2{% endblock %}
+
+{% block nav %}
+<a href="/partenaire/agenda" class="nav-link {% if '/agenda' in request.url.path %}active{% endif %}">📅 Réservation</a>
+<a href="/partenaire/mes-rdv"   class="nav-link {% if '/mes-rdv'   in request.url.path %}active{% endif %}">✅ Mes RDV</a>
+<a href="/partenaire/suivi-rdv" class="nav-link {% if '/suivi-rdv' in request.url.path %}active{% endif %}">📊 Suivi RDV</a>
+{% if agent.est_superviseur %}
+<a href="/partenaire/supervision" class="nav-link {% if '/supervision' in request.url.path %}active{% endif %}">🔍 Supervision</a>
+<a href="/partenaire/equipe"      class="nav-link {% if '/equipe'      in request.url.path %}active{% endif %}">👥 Mon équipe</a>
+<a href="/partenaire/facturation" class="nav-link {% if '/facturation' in request.url.path %}active{% endif %}">💶 Facturation</a>
+{% endif %}
+{% endblock %}
+
+{% block extra_head %}
+<style>
+.mes-rdv-wrap { display: flex; gap: 16px; padding: 16px; height: calc(100vh - 120px); }
+.rdv-liste { width: 280px; flex-shrink: 0; overflow-y: auto; }
+.rdv-detail { flex: 1; overflow-y: auto; }
+
+.rdv-item {
+    padding: 12px 14px; border-radius: 10px; margin-bottom: 8px;
+    cursor: pointer; border: 2px solid transparent; background: #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,.07);
+    transition: border-color 0.15s;
+}
+.rdv-item:hover { border-color: #0d1a6e; }
+.rdv-item.active { border-color: #0d1a6e; background: #f0f4ff; }
+.rdv-item.valide   { border-left: 4px solid #0a3d2e; }
+.rdv-item.reserve  { border-left: 4px solid #EF9F27; }
+.rdv-item.confirme { border-left: 4px solid #0d6efd; }
+.rdv-date { font-weight: 800; font-size: 13px; color: #0d1a6e; }
+.rdv-heure { font-size: 12px; color: #888; }
+.rdv-nom { font-size: 12px; color: #444; margin-top: 2px; }
+.rdv-badge {
+    display: inline-block; padding: 2px 8px; border-radius: 12px;
+    font-size: 10px; font-weight: 700; margin-top: 4px;
+}
+.badge-reserve  { background: #FFF3CD; color: #856404; }
+.badge-valide   { background: #D4EDDA; color: #155724; }
+.badge-confirme { background: #cfe2ff; color: #084298; }
+.badge-expire   { background: #f8d7da; color: #721c24; }
+.rdv-countdown { font-size: 11px; font-weight: 700; color: #e53935; margin-top: 2px; }
+
+/* Formulaire validation */
+.form-card {
+    background: #fff; border-radius: 14px; padding: 24px 28px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.08); max-width: 620px;
+}
+.form-title { font-size: 16px; font-weight: 800; color: #0d1a6e; margin-bottom: 4px; }
+.form-sub { font-size: 13px; color: #888; margin-bottom: 20px; }
+.section-sep {
+    font-size: 11px; font-weight: 700; color: #4dd9e0;
+    text-transform: uppercase; letter-spacing: 1.5px;
+    margin: 18px 0 12px; padding-bottom: 5px;
+    border-bottom: 2px solid #e8f0fe;
+}
+.field { margin-bottom: 12px; }
+.field label { display: block; font-size: 11px; font-weight: 700; color: #555; margin-bottom: 3px; text-transform: uppercase; }
+.field label .req { color: #e53935; }
+.field input, .field textarea {
+    width: 100%; padding: 9px 11px; border: 1.5px solid #ddd;
+    border-radius: 7px; font-size: 14px; outline: none; background: #fafafa;
+}
+.field input:focus, .field textarea:focus { border-color: #0d1a6e; background: #fff; }
+.field input.ok { border-color: #0a3d2e; }
+.field input.err { border-color: #e53935; }
+.field-msg { font-size: 11px; margin-top: 2px; min-height: 13px; }
+.field-msg.ok { color: #0a3d2e; }
+.field-msg.err { color: #e53935; }
+.row { display: flex; gap: 10px; }
+.row .field { flex: 1; }
+
+/* Étapes */
+.step {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px; border-radius: 9px; margin-bottom: 8px;
+    font-size: 13px; font-weight: 600;
+}
+.step.done { background: #D4EDDA; color: #155724; }
+.step.current { background: #fff3cd; color: #856404; border: 1.5px solid #EF9F27; }
+.step.locked { background: #f5f5f5; color: #bbb; }
+.step-num {
+    width: 24px; height: 24px; border-radius: 50%; background: currentColor;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 800; flex-shrink: 0;
+}
+.step.done .step-num { background: #0a3d2e; color: #fff; }
+.step.current .step-num { background: #EF9F27; color: #fff; }
+.step.locked .step-num { background: #ddd; color: #999; }
+
+.btn-save {
+    padding: 10px 22px; background: #0d1a6e; color: #4dd9e0;
+    border: none; border-radius: 8px; font-size: 14px; font-weight: 700;
+    cursor: pointer;
+}
+.btn-save:hover { background: #1a2fa0; }
+.btn-save:disabled { background: #ccc; color: #fff; cursor: not-allowed; }
+
+.upload-zone {
+    border: 2px dashed #ccc; border-radius: 10px; padding: 20px;
+    text-align: center; background: #fafafa; cursor: pointer;
+    transition: border-color 0.2s;
+}
+.upload-zone:hover { border-color: #0d1a6e; }
+.upload-zone.ok { border-color: #0a3d2e; background: #f0fff4; }
+.upload-info { font-size: 12px; color: #888; margin-top: 6px; }
+
+.btn-confirmer {
+    width: 100%; padding: 14px; background: #0a3d2e; color: #fff;
+    border: none; border-radius: 10px; font-size: 15px; font-weight: 800;
+    cursor: pointer; margin-top: 4px; letter-spacing: 1px;
+}
+.btn-confirmer:hover { background: #16856a; }
+.btn-confirmer:disabled { background: #ccc; cursor: not-allowed; }
+
+.valide-banner {
+    background: #D4EDDA; border-radius: 12px; padding: 20px 24px;
+    text-align: center; color: #155724;
+}
+.valide-banner .big { font-size: 40px; margin-bottom: 8px; }
+.valide-banner h3 { font-size: 17px; font-weight: 800; margin-bottom: 6px; }
+
+.empty-state { text-align: center; padding: 60px 20px; color: #aaa; font-size: 15px; }
+
+.rdv-num { font-size: 10px; font-weight: 700; color: #bbb; margin-bottom: 2px; }
+.badge-refus { background: #F8D7DA; color: #721C24; }
+.badge-vendu { background: #D4EDDA; color: #155724; }
+.badge-paye  { background: #0a3d2e; color: #fff; }
+.rdv-item.paye { background: #e6f9f0 !important; border-left: 4px solid #0a3d2e; }
+
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mes-rdv-wrap">
+
+    <!-- Liste RDVs -->
+    <div class="rdv-liste">
+        <div style="font-size:13px;font-weight:800;color:#0d1a6e;margin-bottom:10px;">
+            Mes RDV ({{ rdvs|length }})
+        </div>
+        {% if not rdvs %}
+        <div style="font-size:13px;color:#aaa;text-align:center;padding:30px 10px;">
+            Aucun RDV.<br>
+            <a href="/partenaire/agenda" style="color:#0d1a6e;font-weight:700;">Réserver →</a>
+        </div>
+        {% endif %}
+        {% for r in rdvs %}
+        <div class="rdv-item {{ r.statut }} {% if rdv_id == r.id %}active{% endif %} {% if r.resultat == 'paye' %}paye{% endif %}"
+             onclick="window.location='/partenaire/mes-rdv?rdv_id={{ r.id }}'">
+            <div class="rdv-num">#{{ '%03d' % r.id }}</div>
+            <div class="rdv-date">
+                {{ r.date_rdv[8:10] }}/{{ r.date_rdv[5:7] }}/{{ r.date_rdv[:4] }}
+                <span style="color:#0d1a6e"> · {{ r.heure_rdv }}</span>
+            </div>
+            <div class="rdv-nom">
+                {{ r.nom_societe_prospect or r.nom_contact or '— À compléter' }}
+            </div>
+            <span class="rdv-badge badge-{{ r.statut }}">
+                {% if r.statut == 'reserve' %}⏳ En attente
+                {% elif r.statut == 'confirme' %}📧 Email envoyé
+                {% elif r.statut == 'valide' %}✅ Validé
+                {% else %}{{ r.statut }}{% endif %}
+            </span>
+            {% if r.resultat %}
+            <span class="rdv-badge badge-{{ r.resultat }}">
+                {% if r.resultat == 'refus' %}✗ Refus
+                {% elif r.resultat == 'vendu' %}✅ Vendu
+                {% elif r.resultat == 'paye' %}💶 Payé
+                {% endif %}
+            </span>
+            {% endif %}
+            {% if r.statut == 'reserve' %}
+            <div class="rdv-countdown" data-expire="{{ r.expire_at }}" id="cd-{{ r.id }}">⏱</div>
+            <div class="rdv-elapsed" data-reserve="{{ r.reserve_at }}" id="el-{{ r.id }}" style="font-size:10px;color:#aaa;margin-top:1px;"></div>
+            {% elif r.statut == 'confirme' %}
+            <div style="font-size:10px;color:#084298;margin-top:2px;">⏳ Enreg. manquant</div>
+            <button class="btn-liberer" data-id="{{ r.id }}" style="margin-top:6px;font-size:11px;padding:3px 8px;background:#fff3cd;border:1px solid #f0ad4e;color:#856404;border-radius:4px;cursor:pointer;">Libérer ce créneau</button>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Détail / Formulaire -->
+    <div class="rdv-detail">
+        <a id="retour-supervision" href="/partenaire/supervision" style="display:none;font-size:13px;font-weight:700;color:#0d1a6e;text-decoration:none;padding:6px 14px;background:#eef1ff;border-radius:7px;margin-bottom:14px;display:none;">← Retour au listing</a>
+
+        {% if not selected %}
+        <div class="empty-state">
+            Sélectionnez un RDV dans la liste<br>pour le compléter et le valider.
+        </div>
+
+        {% elif selected.statut == 'confirme' %}
+        <div class="form-card">
+            <div class="valide-banner" style="background:#e8f0fe;border:1px solid #c5d8ff;">
+                <div class="big">📧</div>
+                <h3 style="color:#084298;">Email envoyé — Enregistrement manquant</h3>
+                <p style="font-size:14px;color:#333;">
+                    {{ selected.date_rdv[8:10] }}/{{ selected.date_rdv[5:7] }}/{{ selected.date_rdv[:4] }}
+                    à {{ selected.heure_rdv }}<br>
+                    <strong>{{ selected.prenom_contact or '' }} {{ selected.nom_contact or '' }}</strong>
+                    — {{ selected.nom_societe_prospect or '' }}<br>
+                    <span style="color:#555;font-size:13px;">{{ selected.email_prospect or '' }}</span>
+                </p>
+            </div>
+            <div style="margin-top:16px;">
+                <div style="font-size:13px;font-weight:700;color:#333;margin-bottom:8px;">② Upload enregistrement audio</div>
+                {% if selected.enregistrement_path %}
+                <div class="upload-zone ok">
+                    <div style="font-size:22px;">🎙</div>
+                    <div style="font-size:13px;font-weight:700;color:#0a3d2e;margin-top:6px;">Enregistrement uploadé ✓</div>
+                    <div class="upload-info">{{ selected.enregistrement_path }}</div>
+                </div>
+                {% else %}
+                <div class="upload-zone" id="upload-zone-c" onclick="document.getElementById('fichier-input-c').click()">
+                    <div style="font-size:28px;">🎙</div>
+                    <div style="font-size:13px;font-weight:700;color:#555;margin-top:6px;">Cliquer pour uploader l'enregistrement</div>
+                    <div class="upload-info">MP3, M4A, WAV, OGG · Max 15 Mo</div>
+                </div>
+                <input type="file" id="fichier-input-c" accept=".mp3,.m4a,.wav,.ogg,.aac"
+                       style="display:none" onchange="uploadEnregistrementConfirme(this)">
+                <div id="st-upload-c" style="font-size:12px;margin-top:6px;min-height:14px;"></div>
+                {% endif %}
+            </div>
+        </div>
+
+        {% elif selected.statut == 'valide' %}
+        <div class="form-card">
+            <div class="valide-banner">
+                <div class="big">✅</div>
+                <h3>RDV validé</h3>
+                <p style="font-size:14px;">
+                    {{ selected.date_rdv[8:10] }}/{{ selected.date_rdv[5:7] }}/{{ selected.date_rdv[:4] }}
+                    à {{ selected.heure_rdv }}<br>
+                    <strong>{{ selected.prenom_contact or '' }} {{ selected.nom_contact or '' }}</strong>
+                    — {{ selected.nom_societe_prospect or '' }}
+                </p>
+            </div>
+        </div>
+
+        {% else %}
+        <!-- Formulaire de validation -->
+        <div class="form-card">
+            <div class="form-title">
+                📋 Validation RDV — {{ selected.date_rdv[8:10] }}/{{ selected.date_rdv[5:7] }}/{{ selected.date_rdv[:4] }} à {{ selected.heure_rdv }}
+            </div>
+            <div class="form-sub" id="countdown-top" data-expire="{{ selected.expire_at }}">⏱ Chargement...</div>
+            <div style="font-size:12px;color:#aaa;margin-top:2px;" id="elapsed-top" data-reserve="{{ selected.reserve_at }}"></div>
+            <button id="btn-liberer-detail" data-id="{{ selected.id }}" style="margin-top:8px;font-size:12px;padding:5px 12px;background:#fff3cd;border:1px solid #f0ad4e;color:#856404;border-radius:4px;cursor:pointer;">Libérer ce créneau</button>
+
+            <!-- Étapes -->
+            <div style="margin-bottom:20px;">
+                <div class="step {% if formOk %}done{% else %}current{% endif %}" id="step1">
+                    <div class="step-num">1</div>
+                    Informations prospect
+                </div>
+                <div class="step {% if formOk %}current{% else %}locked{% endif %}" id="step2">
+                    <div class="step-num">2</div>
+                    Envoyer confirmation au prospect
+                </div>
+            </div>
+
+            <!-- ÉTAPE 1 : Formulaire prospect -->
+            <div class="section-sep">① Informations prospect</div>
+
+            <div class="row">
+                <div class="field">
+                    <label>Prénom <span class="req">*</span></label>
+                    <input type="text" id="prenom_contact" value="{{ selected.prenom_contact or '' }}" placeholder="Prénom">
+                </div>
+                <div class="field">
+                    <label>Nom <span class="req">*</span></label>
+                    <input type="text" id="nom_contact" value="{{ selected.nom_contact or '' }}" placeholder="Nom">
+                </div>
+            </div>
+            <div class="field">
+                <label>Société <span class="req">*</span></label>
+                <input type="text" id="nom_societe_prospect" value="{{ selected.nom_societe_prospect or '' }}" placeholder="Nom de l'agence immobilière">
+            </div>
+            <div class="row">
+                <div class="field">
+                    <label>Tél fixe <span class="req">*</span></label>
+                    <input type="tel" id="tel_fixe" value="{{ selected.tel_fixe or '' }}" placeholder="+32 X XXX XX XX">
+                </div>
+                <div class="field">
+                    <label>Portable <span class="req">*</span></label>
+                    <input type="tel" id="tel_portable" value="{{ selected.tel_portable or '' }}"
+                           placeholder="+32 4XX XXX XXX" onblur="checkPortable()">
+                    <div class="field-msg" id="msg-portable"></div>
+                </div>
+            </div>
+            <div class="field">
+                <label>Email prospect <span class="req">*</span></label>
+                <input type="email" id="email_prospect" value="{{ selected.email_prospect or '' }}"
+                       placeholder="contact@agence.be" onblur="checkEmailProspect()">
+                <div class="field-msg" id="msg-email"></div>
+            </div>
+            <div class="field">
+                <label>Secteur d'activité <span class="req">*</span></label>
+                <select id="secteur_activite">
+                    <option value="">— Sélectionner —</option>
+                    {% set secteurs = ['Immobilier','Automobile','Assurance','Finance / Banque','Santé / Médical','Juridique / Notariat','Architecture / Construction','Commerce / Retail','Hôtellerie / Restauration','Transport / Logistique','Informatique / Tech','Autre'] %}
+                    {% for s in secteurs %}
+                    <option value="{{ s }}" {% if selected.secteur_activite == s %}selected{% endif %}>{{ s }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label>Adresse <span class="req">*</span></label>
+                <input type="text" id="adresse" value="{{ selected.adresse or '' }}" placeholder="Rue et numéro">
+            </div>
+            <div class="row">
+                <div class="field">
+                    <label>Code postal <span class="req">*</span></label>
+                    <input type="text" id="code_postal" value="{{ selected.code_postal or '' }}" placeholder="1000">
+                </div>
+                <div class="field">
+                    <label>Localité <span class="req">*</span></label>
+                    <input type="text" id="localite" value="{{ selected.localite or '' }}" placeholder="Bruxelles">
+                </div>
+            </div>
+            <div class="row">
+                <div class="field">
+                    <label>Nombre de commerciaux <span class="req">*</span></label>
+                    <input type="number" id="nombre_commerciaux" min="1" value="{{ selected.nombre_commerciaux or '' }}" placeholder="Ex : 3">
+                </div>
+                <div class="field">
+                    <label>Site web</label>
+                    <input type="text" id="site_web" value="{{ selected.site_web or '' }}" placeholder="https://www.exemple.be">
+                </div>
+            </div>
+            <div class="field">
+                <label>Commentaire</label>
+                <textarea id="commentaire" rows="2" placeholder="Notes sur le prospect, contexte de l'appel...">{{ selected.commentaire or '' }}</textarea>
+            </div>
+
+            <button class="btn-save" id="btn-save-form" onclick="sauvegarderFormulaire()">
+                💾 Sauvegarder les informations
+            </button>
+            <div id="st-form" style="font-size:12px;margin-top:6px;min-height:14px;"></div>
+
+            <!-- ÉTAPE 2 : Confirmation -->
+            <div class="section-sep">② Confirmation du RDV</div>
+
+            <p style="font-size:13px;color:#555;margin-bottom:12px;">
+                Un email de confirmation sera envoyé au prospect à l'adresse
+                <strong id="email-affich">{{ selected.email_prospect or '—' }}</strong>.<br>
+                Vous devrez ensuite uploader l'enregistrement audio pour valider définitivement le RDV.
+            </p>
+
+            <button class="btn-confirmer" id="btn-confirmer"
+                    onclick="envoyerConfirmation()">
+                ✉ ENVOYER CONFIRMATION DU RDV
+            </button>
+            <div id="st-confirmation" style="font-size:13px;margin-top:8px;min-height:16px;font-weight:700;"></div>
+
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const RDV_ID = {{ rdv_id or 'null' }};
+const FROM_SUPERVISION = new URLSearchParams(window.location.search).get('from') === 'supervision';
+document.addEventListener('DOMContentLoaded', () => {
+    if (FROM_SUPERVISION) {
+        const el = document.getElementById('retour-supervision');
+        if (el) el.style.display = 'inline-block';
+    }
+});
+
+// Compte à rebours
+function fmtElapsed(seconds) {
+    if (seconds < 60) return `${seconds}s`;
+    const m = Math.floor(seconds/60), s = seconds%60;
+    if (m < 60) return `${m}min ${s.toString().padStart(2,'0')}s`;
+    const h = Math.floor(m/60), rm = m%60;
+    return `${h}h ${rm.toString().padStart(2,'0')}min`;
+}
+
+function updateCD() {
+    document.querySelectorAll('[data-expire]').forEach(el => {
+        const exp = new Date(el.dataset.expire.replace(' ','T') + 'Z');
+        const diff = Math.floor((exp - new Date()) / 1000);
+        if (diff <= 0) {
+            el.textContent = '⌛ Temps expiré — ce créneau a été libéré.';
+            el.style.color = '#e53935';
+        } else {
+            const m = Math.floor(diff/60), s = diff%60;
+            el.textContent = `⏱ Temps restant pour valider : ${m}:${s.toString().padStart(2,'0')}`;
+            el.style.color = diff < 180 ? '#e53935' : '#856404';
+        }
+    });
+    // Elapsed time indicators
+    document.querySelectorAll('[data-reserve]').forEach(el => {
+        const res = new Date(el.dataset.reserve.replace(' ','T') + 'Z');
+        const elapsed = Math.floor((new Date() - res) / 1000);
+        if (elapsed >= 0) {
+            el.textContent = `Réservé il y a ${fmtElapsed(elapsed)}`;
+        }
+    });
+}
+updateCD(); setInterval(updateCD, 1000);
+
+// Vérif portable (HLR simplifié — format minimum)
+async function checkPortable() {
+    const input = document.getElementById('tel_portable');
+    const msg = document.getElementById('msg-portable');
+    const val = input?.value.trim();
+    if (!val) return;
+    const clean = val.replace(/[\s\-\.()]/g,'');
+    if (clean.length < 9) {
+        input.className = 'err';
+        msg.textContent = '✗ Numéro trop court'; msg.className = 'field-msg err';
+        return;
+    }
+    input.className = 'ok';
+    msg.textContent = '✓ Format valide'; msg.className = 'field-msg ok';
+}
+
+// Vérif email prospect (DNS + doublon RDV)
+async function checkEmailProspect() {
+    const input = document.getElementById('email_prospect');
+    const msg = document.getElementById('msg-email');
+    const val = input?.value.trim();
+    if (!val || !val.includes('@')) { input.className = ''; msg.textContent = ''; return; }
+    msg.textContent = '⏳ Vérification...'; msg.className = 'field-msg';
+    try {
+        const r = await fetch(`/partenaire/check-email-prospect?email=${encodeURIComponent(val)}&rdv_id=${RDV_ID || 0}`);
+        const d = await r.json();
+        if (d.ok) {
+            input.className = 'ok';
+            msg.textContent = '✓ Email valide'; msg.className = 'field-msg ok';
+            document.getElementById('email-affich').textContent = val;
+        } else {
+            input.className = 'err';
+            msg.textContent = '✗ ' + d.msg; msg.className = 'field-msg err';
+        }
+    } catch(e) {
+        input.className = 'ok';
+        msg.textContent = '✓ Format valide'; msg.className = 'field-msg ok';
+        document.getElementById('email-affich').textContent = val;
+    }
+}
+
+// Sauvegarder formulaire
+async function sauvegarderFormulaire() {
+    if (!RDV_ID) return;
+    const st = document.getElementById('st-form');
+    const btn = document.getElementById('btn-save-form');
+    btn.disabled = true; st.textContent = 'Sauvegarde...'; st.style.color = '#555';
+    const fd = new FormData();
+    fd.append('rdv_id', RDV_ID);
+    ['prenom_contact','nom_contact','nom_societe_prospect','tel_fixe',
+     'tel_portable','email_prospect','commentaire',
+     'adresse','code_postal','localite','secteur_activite','site_web','nombre_commerciaux'].forEach(k => {
+        fd.append(k, document.getElementById(k)?.value || '');
+    });
+    try {
+        const r = await fetch('/partenaire/sauvegarder-formulaire', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) {
+            st.textContent = '✓ Sauvegardé'; st.style.color = '#0a3d2e';
+            // Activer bouton upload si form complet
+            const email = document.getElementById('email_prospect').value.trim();
+            const portable = document.getElementById('tel_portable').value.trim();
+            const societe = document.getElementById('nom_societe_prospect').value.trim();
+            if (email && portable && societe) {
+                document.getElementById('email-affich').textContent = email;
+            }
+        } else {
+            st.textContent = '✗ ' + d.msg; st.style.color = '#e53935';
+        }
+    } catch(e) { st.textContent = 'Erreur réseau'; st.style.color = '#e53935'; }
+    btn.disabled = false;
+}
+
+// Upload enregistrement
+async function uploadEnregistrement(input) {
+    if (!input.files[0] || !RDV_ID) return;
+    const st = document.getElementById('st-upload');
+    const zone = document.getElementById('upload-zone');
+
+    // Vérifier que tous les champs obligatoires sont remplis avant d'uploader
+    const reqFields = [
+        ['prenom_contact','Prénom'], ['nom_contact','Nom'], ['nom_societe_prospect','Société'],
+        ['tel_fixe','Tél fixe'], ['tel_portable','Portable'], ['email_prospect','Email'],
+        ['secteur_activite','Secteur d\'activité'], ['adresse','Adresse'],
+        ['code_postal','Code postal'], ['localite','Localité'],
+        ['nombre_commerciaux','Nombre de commerciaux'],
+    ];
+    for (const [id, lbl] of reqFields) {
+        if (!document.getElementById(id)?.value.trim()) {
+            st.textContent = `✗ Veuillez d'abord remplir le champ « ${lbl} » et sauvegarder.`;
+            st.style.color = '#e53935';
+            input.value = '';
+            return;
+        }
+    }
+
+    // Sauvegarder le formulaire automatiquement avant l'upload
+    st.textContent = '💾 Sauvegarde du formulaire...'; st.style.color = '#555';
+    const fdForm = new FormData();
+    fdForm.append('rdv_id', RDV_ID);
+    ['prenom_contact','nom_contact','nom_societe_prospect','tel_fixe',
+     'tel_portable','email_prospect','commentaire',
+     'adresse','code_postal','localite','secteur_activite','site_web','nombre_commerciaux'].forEach(k => {
+        fdForm.append(k, document.getElementById(k)?.value || '');
+    });
+    try {
+        const rs = await fetch('/partenaire/sauvegarder-formulaire', {method:'POST', body:fdForm});
+        const ds = await rs.json();
+        if (!ds.ok) {
+            st.textContent = '✗ Erreur sauvegarde : ' + ds.msg; st.style.color = '#e53935';
+            input.value = ''; return;
+        }
+        const stForm = document.getElementById('st-form');
+        if (stForm) { stForm.textContent = '✓ Sauvegardé'; stForm.style.color = '#0a3d2e'; }
+    } catch(e) {
+        st.textContent = '✗ Erreur réseau (sauvegarde)'; st.style.color = '#e53935';
+        input.value = ''; return;
+    }
+
+    st.textContent = '⬆ Upload en cours...'; st.style.color = '#555';
+    const fd = new FormData();
+    fd.append('rdv_id', RDV_ID);
+    fd.append('fichier', input.files[0]);
+    try {
+        const r = await fetch('/partenaire/upload-enregistrement', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) {
+            st.textContent = '✓ Enregistrement uploadé'; st.style.color = '#0a3d2e';
+            if (zone) zone.classList.add('ok');
+            document.getElementById('btn-confirmer').disabled = false;
+        } else {
+            st.textContent = '✗ ' + d.msg; st.style.color = '#e53935';
+        }
+    } catch(e) { st.textContent = 'Erreur réseau'; st.style.color = '#e53935'; }
+}
+
+// Envoyer confirmation
+async function envoyerConfirmation() {
+    if (!RDV_ID) return;
+    const st = document.getElementById('st-confirmation');
+    const btn = document.getElementById('btn-confirmer');
+    btn.disabled = true;
+    st.textContent = '⏳ Envoi en cours...'; st.style.color = '#555';
+    const fd = new FormData();
+    fd.append('rdv_id', RDV_ID);
+    try {
+        const r = await fetch('/partenaire/envoyer-confirmation', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) {
+            st.textContent = '✅ ' + d.msg; st.style.color = '#0a3d2e';
+            setTimeout(() => { window.location.href = FROM_SUPERVISION ? '/partenaire/supervision' : '/partenaire/mes-rdv?rdv_id=' + RDV_ID; }, 1500);
+        } else {
+            st.textContent = '✗ ' + d.msg; st.style.color = '#e53935';
+            btn.disabled = false;
+        }
+    } catch(e) { st.textContent = 'Erreur réseau'; st.style.color = '#e53935'; btn.disabled = false; }
+}
+
+// Upload enregistrement depuis la vue 'confirme' (statut déjà confirme, pas de save formulaire)
+async function uploadEnregistrementConfirme(input) {
+    if (!input.files[0] || !RDV_ID) return;
+    const st = document.getElementById('st-upload-c');
+    st.textContent = '⬆ Upload en cours...'; st.style.color = '#555';
+    const fd = new FormData();
+    fd.append('rdv_id', RDV_ID);
+    fd.append('fichier', input.files[0]);
+    try {
+        const r = await fetch('/partenaire/upload-enregistrement', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) {
+            st.textContent = '✅ Enregistrement uploadé — RDV validé !'; st.style.color = '#0a3d2e';
+            setTimeout(() => { window.location.reload(); }, 1200);
+        } else {
+            st.textContent = '✗ ' + d.msg; st.style.color = '#e53935';
+        }
+    } catch(e) { st.textContent = 'Erreur réseau'; st.style.color = '#e53935'; }
+}
+
+// Libérer un créneau
+async function libererCreneau(rdvId) {
+    if (!confirm('Libérer ce créneau ? Il redeviendra disponible pour tous.')) return;
+    const fd = new FormData();
+    fd.append('rdv_id', rdvId);
+    const r = await fetch('/partenaire/liberer', {method:'POST', body:fd});
+    const j = await r.json();
+    if (j.ok) { location.href = '/partenaire/agenda'; }
+    else { alert(j.msg || 'Erreur'); }
+}
+
+document.querySelectorAll('.btn-liberer').forEach(btn => {
+    btn.addEventListener('click', e => { e.stopPropagation(); libererCreneau(btn.dataset.id); });
+});
+
+const btnDetail = document.getElementById('btn-liberer-detail');
+if (btnDetail) btnDetail.addEventListener('click', () => libererCreneau(btnDetail.dataset.id));
+</script>
+{% endblock %}

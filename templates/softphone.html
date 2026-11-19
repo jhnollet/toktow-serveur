@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toktow Voice</title>
+    <link rel="manifest" href="{{ base }}/voice/manifest.json">
+    <link rel="icon" type="image/png" href="/static/voice_ludvine_icons/favicon-32.png">
+    <link rel="apple-touch-icon" href="/static/voice_ludvine_icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="Toktow">
+    <meta name="theme-color" content="#0a3d2e">
+    <script src="/static/vendor/toktow-voice-sdk.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background: #0a3d2e; min-height: 100vh; padding: 24px 16px; }
+        .wrap { max-width: 420px; margin: 0 auto; }
+        h1 { color: #fff; font-size: 22px; font-weight: 600; margin-bottom: 4px; }
+        .sub { color: #9fd8c4; font-size: 13px; }
+        .sub-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .logout-link { color: #9fd8c4; font-size: 12px; text-decoration: underline; opacity: 0.8; }
+        .card { background: #fff; border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+        .status-line { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #666; margin-bottom: 10px; }
+        .dot { width: 9px; height: 9px; border-radius: 50%; background: #ccc; flex-shrink: 0; }
+        .dot.ok { background: #1D9E75; }
+        .dot.bad { background: #e94560; }
+        .reception-btn { display: block; width: 100%; padding: 14px; border-radius: 10px; border: none; font-weight: 700; font-size: 15px; cursor: pointer; margin-bottom: 6px; }
+        .reception-btn.off { background: #0a3d2e; color: #fff; }
+        .reception-btn.on { background: #1D9E75; color: #fff; }
+        .reception-info { font-size: 12px; color: #888; text-align: center; }
+        input[type=tel] { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #ddd; font-size: 16px; margin-bottom: 10px; }
+        .dial-btn { display: block; width: 100%; padding: 14px; border-radius: 10px; border: none; background: #1D9E75; color: #fff; font-weight: 700; font-size: 15px; cursor: pointer; }
+        .hangup-btn { display: block; width: 100%; padding: 14px; border-radius: 10px; border: none; background: #e94560; color: #fff; font-weight: 700; font-size: 15px; cursor: pointer; }
+        .incoming { background: #fff3cd; border-radius: 10px; padding: 14px; margin-bottom: 14px; text-align: center; }
+        .incoming .who { font-weight: 700; margin-bottom: 10px; }
+        .row2 { display: flex; gap: 10px; }
+        .row2 button { flex: 1; padding: 12px; border-radius: 10px; border: none; font-weight: 700; cursor: pointer; }
+        .btn-answer { background: #1D9E75; color: #fff; }
+        .btn-reject { background: #e94560; color: #fff; }
+        .links { display: flex; gap: 10px; margin-top: 8px; }
+        .links a { flex: 1; text-align: center; background: rgba(255,255,255,0.12); color: #fff; padding: 10px; border-radius: 10px; text-decoration: none; font-size: 13px; font-weight: 600; }
+        .log { color: #9fd8c4; font-size: 11px; margin-top: 14px; white-space: pre-wrap; max-height: 120px; overflow-y: auto; }
+        .hidden { display: none; }
+        .install-btn { display: block; width: 100%; padding: 14px; border-radius: 10px; border: none; background: rgba(255,255,255,0.14); color: #fff; font-weight: 700; font-size: 15px; cursor: pointer; margin-bottom: 14px; }
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 999; }
+        .ios-modal { display: none; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 420px; background: white; border-radius: 20px 20px 0 0; box-shadow: 0 -4px 30px rgba(0,0,0,.2); z-index: 1000; padding: 20px 20px 40px; }
+        #android-modal { inset: 0; left: 0; bottom: 0; width: 100%; max-width: none; background: rgba(0,0,0,.6); border-radius: 0; padding: 0; transform: none; align-items: flex-end; justify-content: center; box-shadow: none; }
+        #android-modal .ios-modal-inner { background: white; border-radius: 20px 20px 0 0; padding: 14px 16px 36px; width: 100%; max-width: 420px; text-align: left; max-height: 55vh; overflow-y: auto; position: relative; }
+        .ios-modal-inner button { margin-top: 12px; width: 100%; padding: 12px; background: #0a3d2e; color: white; border: none; border-radius: 10px; font-weight: 700; font-size: 14px; cursor: pointer; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    {% include "_toktow_tabs.html" %}
+    <h1>Toktow Voice{% if numero_appel %} <span style="font-size:14px;font-weight:600;color:#9fd8c4">· {{ numero_appel }}</span>{% endif %}</h1>
+    <div class="sub-row">
+        <div class="sub">{{ agent.prenom }}</div>
+        <a href="{{ base }}/logout" class="logout-link">Déconnexion</a>
+    </div>
+
+    <div class="card">
+        <div class="status-line"><span id="statusDot" class="dot"></span><span id="statusText">Connexion...</span></div>
+        <button id="receptionBtn" class="reception-btn off" disabled>...</button>
+        <div id="receptionInfo" class="reception-info"></div>
+    </div>
+
+    <div id="incomingCard" class="incoming hidden">
+        <div class="who">Appel entrant : <span id="incomingFrom"></span></div>
+        <div class="row2">
+            <button class="btn-answer" onclick="answerCall()">Répondre</button>
+            <button class="btn-reject" onclick="rejectCall()">Refuser</button>
+        </div>
+    </div>
+
+    <div id="dialCard" class="card">
+        <input type="tel" id="dialNumber" placeholder="Numéro à appeler (+32...)">
+        <button id="dialBtn" class="dial-btn" onclick="callNumber()">Appeler</button>
+    </div>
+
+    <div id="activeCallCard" class="card hidden">
+        <div class="status-line"><span class="dot ok"></span><span id="activeCallWith"></span></div>
+        <button class="hangup-btn" onclick="hangUp()">Raccrocher</button>
+    </div>
+
+    <div class="links">
+        <a href="{{ base }}/inbox">← SMS</a>
+        <a href="{{ base }}/voice/messages">Messages vocaux</a>
+    </div>
+
+    <div id="log" class="log"></div>
+
+    <button id="installBtn" class="install-btn" onclick="triggerInstall()">📲 Ajouter à mon écran d'accueil</button>
+</div>
+
+<div class="modal-overlay" id="overlay" onclick="closeModals()"></div>
+<div class="ios-modal" id="ios-modal">
+    <div class="ios-modal-inner">
+        <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:6px">
+            <img src="/static/voice_ludvine_icons/icon-192.png" style="width:56px;height:56px;border-radius:9px;border:2px solid #0a3d2e;flex-shrink:0">
+            <div>
+                <p style="margin-bottom:3px;line-height:1.3">1. Appuyez sur <strong>↑ Partager</strong> en bas de Safari</p>
+                <p style="margin-bottom:3px;line-height:1.3">2. Puis <strong>"Sur l'écran d'accueil"</strong></p>
+                <p style="line-height:1.3">3. Confirmez avec <strong>"Ajouter"</strong></p>
+            </div>
+        </div>
+        <button onclick="closeModals()">OK, compris</button>
+    </div>
+</div>
+<div class="ios-modal" id="android-modal">
+    <div style="position:absolute;right:2px;top:4px;height:90px;pointer-events:none;z-index:2;display:flex;flex-direction:column;align-items:center">
+        <svg width="40" height="22" style="flex-shrink:0"><polygon points="20,0 0,22 40,22" fill="#FF5722"/></svg>
+        <div style="flex:1;width:7px;background:#FF5722;border-radius:0 0 3px 3px"></div>
+    </div>
+    <div class="ios-modal-inner" style="margin-bottom:340px">
+        <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:6px">
+            <span style="font-size:28px;font-weight:900;color:#FF5722;line-height:1.2;flex-shrink:0">(1)</span>
+            <p style="margin:0;font-size:14px;font-weight:600;color:#0a3d2e;line-height:1.3;padding-top:4px">Cliquez sur les <strong>3 points ⋮</strong> en haut, au bout de la flèche</p>
+        </div>
+        <div style="margin-bottom:6px">
+            <span style="font-size:28px;font-weight:900;color:#FF5722;line-height:1.2;display:block;margin-bottom:3px">(2)</span>
+            <div style="display:flex;gap:8px;align-items:center">
+                <div style="flex:0 0 60%;background:#0a3d2e;border-radius:10px;padding:8px 10px">
+                    <div style="font-size:10px;color:rgba(255,255,255,.7);margin-bottom:2px">Cherchez dans la liste :</div>
+                    <div style="font-size:18px;font-weight:900;color:#fff;line-height:1.2;text-transform:uppercase">Ajouter à l'écran d'accueil</div>
+                </div>
+            </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:10px">
+            <span style="font-size:28px;font-weight:900;color:#FF5722;line-height:1.2;flex-shrink:0">(3)</span>
+            <p style="margin:0;font-size:14px;font-weight:600;color:#1a1a1a;line-height:1.3;padding-top:4px">Appuyez <strong>longuement</strong> sur l'icône <span style="color:#888;font-weight:400;font-size:12px">(ne pas cliquer sur « Ajouter »)</span></p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;padding-top:10px;border-top:1px solid rgba(0,0,0,.08)">
+            <svg width="18" height="18" viewBox="0 0 24 24" style="flex-shrink:0"><path d="M12 4l-6 6h4v10h4V10h4z" fill="#888"/></svg>
+            <p style="margin:0;font-size:12px;color:#888;line-height:1.3">Vous ne la voyez pas sur votre écran d'accueil ? Faites défiler vers le haut&nbsp;: elle est dans la liste de toutes vos applications.</p>
+        </div>
+    </div>
+</div>
+<div class="ios-modal" id="other-modal">
+    <div class="ios-modal-inner" style="text-align:center">
+        <img src="/static/voice_ludvine_icons/icon-192.png" style="width:64px;height:64px;border-radius:50%;border:2px solid #0a3d2e;margin:0 auto 10px;display:block">
+        <button onclick="openInChrome()" style="background:#0a3d2e;color:#fff;border:none;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:700;width:100%;margin-bottom:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px">
+            <svg width="22" height="22" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="11" cy="11" r="11" fill="white"/><path d="M11 4.4a6.6 6.6 0 0 1 5.72 3.3H11a3.3 3.3 0 0 0 0 6.6 3.3 3.3 0 0 0 2.86-1.65l-2.86 4.95A6.6 6.6 0 0 1 11 4.4z" fill="#EA4335"/><path d="M16.72 7.7l-2.86 4.95A3.3 3.3 0 0 1 11 14.3v3.3a6.6 6.6 0 0 0 5.72-9.9z" fill="#FBBC05"/><path d="M11 17.6v-3.3a3.3 3.3 0 0 1-2.86-4.95L5.28 14.3A6.6 6.6 0 0 0 11 17.6z" fill="#34A853"/><path d="M5.28 14.3l2.86-4.95A3.3 3.3 0 0 1 11 7.7H5.28A6.6 6.6 0 0 0 5.28 14.3z" fill="#4285F4"/><circle cx="11" cy="11" r="2.5" fill="#4285F4"/></svg>
+            Ouvrir dans Chrome
+        </button>
+        <button onclick="closeModals()" style="background:transparent;color:#888;border:none;font-size:13px;cursor:pointer">Annuler</button>
+    </div>
+</div>
+
+<script>
+const API_BASE = "{{ base }}";
+const agentName = "{{ agent.prenom }}";
+let app = null;
+let currentCall = null;
+let myVonageUser = '';
+let myOutboundCallPending = false;  // vrai juste apres avoir clique "Appeler", jusqu'au 1er member:call recu
+
+function log(msg) {
+    const bannedWords = [[110,101,120,109,111],[118,111,110,97,103,101]].map(c => String.fromCharCode(...c));
+    msg = String(msg);
+    bannedWords.forEach(w => { msg = msg.replace(new RegExp(w, 'gi'), 'service'); });
+    const el = document.getElementById('log');
+    el.textContent = (new Date().toLocaleTimeString() + ' — ' + msg) + '\n' + el.textContent;
+}
+
+function setStatus(ok, text) {
+    document.getElementById('statusDot').className = 'dot ' + (ok ? 'ok' : 'bad');
+    document.getElementById('statusText').textContent = text;
+}
+
+let sessionExpired = false;
+let receptionPollHandle = null;
+let networkErrorLogged = false;
+
+function handleSessionExpired() {
+    if (sessionExpired) return;
+    sessionExpired = true;
+    if (receptionPollHandle) clearInterval(receptionPollHandle);
+    setStatus(false, 'Session expirée');
+    const btn = document.getElementById('receptionBtn');
+    if (btn) btn.disabled = true;
+    document.getElementById('receptionInfo').textContent = 'Session expirée, reconnexion...';
+    log('session expirée, redirection vers la connexion');
+    setTimeout(() => { window.location.href = API_BASE + '/login'; }, 2000);
+}
+
+async function refreshReceptionUI() {
+    if (sessionExpired) return;
+    try {
+        const r = await fetch(API_BASE + '/voice/reception/status');
+        if (!(r.headers.get('content-type') || '').includes('application/json')) {
+            handleSessionExpired();
+            return;
+        }
+        const data = await r.json();
+        networkErrorLogged = false;
+        const btn = document.getElementById('receptionBtn');
+        const info = document.getElementById('receptionInfo');
+        btn.disabled = false;
+        if (data.active) {
+            if (data.is_me) {
+                btn.className = 'reception-btn on';
+                btn.textContent = 'Je prends la réception (actif)';
+                info.textContent = 'Les appels entrants arrivent sur ce softphone.';
+            } else {
+                btn.className = 'reception-btn off';
+                btn.textContent = 'Prendre la réception';
+                info.textContent = 'Réception actuellement chez ' + data.active.prenom + '.';
+            }
+        } else {
+            btn.className = 'reception-btn off';
+            btn.textContent = 'Prendre la réception';
+            info.textContent = 'Personne ne prend la réception (bascule Éloïse).';
+        }
+    } catch (e) {
+        if (!networkErrorLogged) {
+            networkErrorLogged = true;
+            log('connexion perdue, nouvelle tentative en cours...');
+        }
+    }
+}
+
+document.getElementById('receptionBtn').addEventListener('click', async () => {
+    try {
+        await fetch(API_BASE + '/voice/reception/toggle', { method: 'POST' });
+        refreshReceptionUI();
+    } catch (e) {
+        log('erreur toggle: ' + e);
+    }
+});
+
+function showIncoming(fromName) {
+    document.getElementById('incomingFrom').textContent = fromName;
+    document.getElementById('incomingCard').classList.remove('hidden');
+}
+function hideIncoming() {
+    document.getElementById('incomingCard').classList.add('hidden');
+}
+function showActiveCall(withWho) {
+    document.getElementById('activeCallWith').textContent = 'En communication : ' + withWho;
+    document.getElementById('activeCallCard').classList.remove('hidden');
+    document.getElementById('dialCard').classList.add('hidden');
+}
+function hideActiveCall() {
+    document.getElementById('activeCallCard').classList.add('hidden');
+    document.getElementById('dialCard').classList.remove('hidden');
+}
+
+function callNumber() {
+    const num = document.getElementById('dialNumber').value.trim();
+    if (!num || !app) return;
+    myOutboundCallPending = true;
+    setTimeout(() => { myOutboundCallPending = false; }, 8000);  // garde-fou si l'echo member:call n'arrive jamais
+    app.callServer(num).then(call => {
+        currentCall = call;
+        showActiveCall(num);
+        log('appel sortant vers ' + num);
+    }).catch(e => {
+        myOutboundCallPending = false;
+        log('erreur appel sortant: ' + e);
+    });
+}
+
+function answerCall() {
+    if (!currentCall) return;
+    currentCall.answer().then(() => {
+        hideIncoming();
+        showActiveCall('appel entrant');
+        log('appel répondu');
+    }).catch(e => log('erreur réponse: ' + e));
+}
+
+function rejectCall() {
+    if (!currentCall) return;
+    currentCall.hangUp();
+    hideIncoming();
+    currentCall = null;
+}
+
+function hangUp() {
+    if (currentCall) currentCall.hangUp();
+    currentCall = null;
+    hideActiveCall();
+}
+
+async function init() {
+    try {
+        const r = await fetch(API_BASE + '/voice/token');
+        if (!(r.headers.get('content-type') || '').includes('application/json')) {
+            handleSessionExpired();
+            return;
+        }
+        const data = await r.json();
+        myVonageUser = data.user_name || '';
+        app = new ToktowVoiceClient({ debug: false });
+        app.createSession(data.token).then(a => {
+            app = a;
+            setStatus(true, 'Connecté');
+            log('connecté en tant que ' + agentName);
+
+            app.on('member:call', (member, call) => {
+                // Cet evenement se declenche aussi bien pour un vrai appel entrant connecte vers
+                // nous que pour l'echo de notre propre appel sortant (dans les deux cas
+                // member.user.name = notre propre nom, donc CE nom ne permet pas de distinguer
+                // les deux cas - voir le flag myOutboundCallPending pose au clic sur "Appeler").
+                if (myOutboundCallPending) {
+                    myOutboundCallPending = false;
+                    return;
+                }
+                currentCall = call;
+                showIncoming(member.user.name || 'inconnu');
+                log('appel entrant');
+            });
+
+            app.on('call:status:changed', call => {
+                if (call.status === 'completed') {
+                    hideActiveCall();
+                    hideIncoming();
+                    currentCall = null;
+                    log('appel terminé');
+                }
+            });
+        }).catch(e => {
+            setStatus(false, 'Erreur connexion');
+            log('erreur login SDK: ' + e);
+        });
+    } catch (e) {
+        setStatus(false, 'Erreur token');
+        log('erreur récupération token: ' + e);
+    }
+    refreshReceptionUI();
+    receptionPollHandle = setInterval(refreshReceptionUI, 10000);
+}
+
+init();
+
+// ── PWA install ──────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register(API_BASE + '/voice/sw.js').catch(e => log('erreur service worker: ' + e));
+}
+
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent.toLowerCase());
+const isEdge = /edg(a|ios|\/)/i.test(navigator.userAgent);
+const isChrome = /chrome/i.test(navigator.userAgent) && !isEdge && !/opr|samsungbrowser|firefox/i.test(navigator.userAgent);
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; });
+
+function openInChrome() {
+    const url = window.location.href.replace(/^https?:\/\//, '');
+    const fallback = encodeURIComponent('https://play.google.com/store/apps/details?id=com.android.chrome');
+    window.location.href = 'intent://' + url + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + fallback + ';end';
+}
+
+function triggerInstall() {
+    if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.finally(() => { deferredPrompt = null; });
+        return;
+    }
+    document.getElementById('overlay').style.display = 'block';
+    if (isIOS) { document.getElementById('ios-modal').style.display = 'flex'; }
+    else if (isChrome) {
+        const m = document.getElementById('android-modal');
+        m.style.display = 'flex';
+        m.querySelector('.ios-modal-inner').scrollTop = 0;
+    } else { document.getElementById('other-modal').style.display = 'flex'; }
+}
+
+function closeModals() {
+    ['ios-modal', 'android-modal', 'other-modal', 'overlay'].forEach(id => document.getElementById(id).style.display = 'none');
+}
+
+(function () {
+    if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+        document.getElementById('installBtn').style.display = 'none';
+    }
+})();
+</script>
+</body>
+</html>

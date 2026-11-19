@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TOKTOW — Connexion</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            min-height: 100vh;
+            background-color: #0a3d2e;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 32px 20px;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .hero-title {
+            font-family: 'Inter', sans-serif;
+            font-size: clamp(52px, 10vw, 96px);
+            font-weight: 800;
+            color: #ffffff;
+            text-align: center;
+            letter-spacing: 0.04em;
+            line-height: 1;
+            margin-bottom: 18px;
+        }
+
+        .hero-quote {
+            text-align: center;
+            margin-bottom: 10px;
+            max-width: 680px;
+        }
+
+        .hero-quote blockquote {
+            font-family: 'Cormorant Garamond', Georgia, serif;
+            font-style: italic;
+            font-weight: 400;
+            font-size: clamp(22px, 4vw, 36px);
+            color: rgba(255, 255, 255, 0.88);
+            line-height: 1.4;
+            letter-spacing: 0.01em;
+        }
+
+        .hero-quote cite {
+            display: block;
+            margin-top: 10px;
+            font-family: 'Inter', sans-serif;
+            font-style: normal;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: #b8f0d4;
+        }
+
+        .brand {
+            text-align: center;
+            margin-bottom: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .brand-workwith {
+            font-family: 'Inter', sans-serif;
+            font-size: clamp(13px, 2.2vw, 16px);
+            font-weight: 300;
+            letter-spacing: 0.28em;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 1);
+        }
+
+        .brand-url {
+            font-family: 'Inter', sans-serif;
+            font-size: clamp(16px, 3vw, 22px);
+            font-weight: 500;
+            letter-spacing: 0.08em;
+            color: #7ecba8;
+        }
+
+        .login-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 14px;
+            padding: 32px 28px;
+            width: 100%;
+            max-width: 320px;
+            backdrop-filter: blur(10px);
+        }
+
+        .alert-error {
+            background: rgba(192, 57, 43, 0.2);
+            color: #f1948a;
+            border: 1px solid rgba(192, 57, 43, 0.4);
+            border-radius: 6px;
+            padding: 9px 12px;
+            margin-bottom: 18px;
+            font-size: 13px;
+            font-weight: 400;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 11px;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.45);
+            margin-bottom: 6px;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 10px 14px;
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 400;
+            color: #fff;
+            outline: none;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        .form-group input::placeholder {
+            color: rgba(255, 255, 255, 0.2);
+        }
+
+        .form-group input:focus {
+            border-color: #7ecba8;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .btn-login {
+            width: 100%;
+            padding: 11px;
+            background: #7ecba8;
+            color: #0a3d2e;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            font-family: 'Inter', sans-serif;
+            letter-spacing: 0.06em;
+            cursor: pointer;
+            margin-top: 6px;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        .btn-login:hover {
+            background: #9ad6b8;
+        }
+
+        .btn-login:active {
+            transform: scale(0.99);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="hero-title">TOKTOW</div>
+
+    <div class="hero-quote">
+        <blockquote>"Don't waste your life earning it."</blockquote>
+        <cite>Henry David Thoreau</cite>
+    </div>
+
+    <div class="brand">
+        {% if client_nom %}
+        <span class="brand-workwith">espace</span>
+        <span class="brand-url">{{ client_nom }}</span>
+        {% else %}
+        <span class="brand-workwith">workwith</span>
+        <span class="brand-url">{{ host or 'www.toktow.net' }}</span>
+        {% endif %}
+    </div>
+
+    <div class="login-card">
+        {% if error %}
+        <div class="alert-error">{{ error }}</div>
+        {% endif %}
+
+        <form method="post" action="{{ action|default('/login') }}" autocomplete="off">
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" required
+                       placeholder="votre@email.com" autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label for="password">Mot de passe</label>
+                <div style="position:relative">
+                    <input type="password" id="password" name="password" required
+                           placeholder="••••••••" autocomplete="new-password" style="padding-right:40px">
+                    <button type="button" onclick="toggleMdp()" aria-label="Afficher / masquer le mot de passe"
+                            style="position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:rgba(255,255,255,.5);cursor:pointer;font-size:16px;padding:6px;line-height:1">👁</button>
+                </div>
+            </div>
+            <button type="submit" class="btn-login">Se connecter</button>
+        </form>
+    </div>
+
+    <script>
+    function toggleMdp(){
+        var el = document.getElementById('password');
+        el.type = (el.type === 'password') ? 'text' : 'password';
+    }
+    </script>
+
+</body>
+</html>

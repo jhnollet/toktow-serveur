@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toktow SMS — Boîte de réception</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background: #0a3d2e; min-height: 100vh; padding: 24px 16px; }
+        .wrap { max-width: 560px; margin: 0 auto; }
+        h1 { color: #fff; font-size: 22px; font-weight: 600; margin-bottom: 4px; }
+        .sub { color: #9fd8c4; font-size: 13px; margin-bottom: 20px; }
+        .conv { display: block; background: #fff; border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; text-decoration: none; color: #1a1a1a; position: relative; }
+        .conv .tel { font-weight: 600; font-size: 15px; }
+        .conv .body { font-size: 13px; color: #666; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 400px; }
+        .badge { position: absolute; top: 14px; right: 14px; background: #e94560; color: #fff; font-size: 11px; font-weight: 700; border-radius: 20px; padding: 2px 8px; }
+        .empty { color: #9fd8c4; text-align: center; margin-top: 60px; font-size: 14px; }
+        .new-btn { display: block; text-align: center; background: #1D9E75; color: #fff; padding: 12px; border-radius: 10px; text-decoration: none; font-weight: 600; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    {% include "_toktow_tabs.html" %}
+    <h1>Toktow SMS</h1>
+    {% if erreur == "deja_pris_en_charge" %}
+    <div style="background:#e94560;color:#fff;padding:12px 14px;border-radius:10px;font-size:13px;margin-bottom:14px">
+        Ce message n a pas ete envoye : cette conversation est deja prise en charge par un autre membre de l equipe.
+    </div>
+    {% endif %}
+    <div class="sub">Bonjour {{ agent.prenom }} — {{ conversations|length }} conversation(s){% if manager %} · vue globale{% endif %}</div>
+    <a class="new-btn" href="{{ base }}/nouveau">+ Nouveau message</a>
+    <a class="new-btn" style="background:#0a3d2e" href="{{ base }}/voice/softphone">☎ Softphone{% if reception_prenom %} · réception : {{ reception_prenom }}{% endif %}</a>
+    {% if not conversations %}
+        <div class="empty">Aucun message pour l'instant.</div>
+    {% endif %}
+    {% for c in conversations %}
+    <a class="conv" href="{{ base }}/conversation/{{ c.tel_contact }}">
+        <div class="tel">{{ c.nom or c.tel_contact }}{% if c.nom %} <span style="color:#999;font-weight:400;font-size:12px">{{ c.tel_contact }}</span>{% endif %}{% if c.prive %} 🔒{% endif %}</div>
+        <div class="body">{{ c.dernier_body }}</div>
+        {% if c.non_lus and c.non_lus > 0 %}<span class="badge">{{ c.non_lus }}</span>{% endif %}
+    </a>
+    {% endfor %}
+</div>
+<script>setInterval(function(){ location.reload(); }, 15000);</script>
+<script>
+(function(){
+  function ping(){ fetch('/api/heartbeat', {method:'POST', credentials:'same-origin'}).catch(function(){}); }
+  ping();
+  setInterval(ping, 120000);
+})();
+</script>
+</body>
+</html>

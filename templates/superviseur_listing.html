@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Listing Prospects — TOKTOW{% endblock %}
+{% block body_class %}body-admin{% endblock %}
+{% block header_class %}header-admin{% endblock %}
+{% block screen_name %}Listing Prospects{% endblock %}
+
+{% block content %}
+<div class="recap-container">
+
+    <!-- Sélecteur campagne -->
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px;">
+        {% for c in campagnes %}
+        <a href="/superviseur/listing?campagne_id={{ c.id }}&filtre={{ filtre }}"
+           style="padding:7px 16px;border-radius:20px;font-size:13px;font-weight:600;text-decoration:none;
+                  background:{% if c.id == campagne_id %}#2C2C2A{% else %}#e5e5e3{% endif %};
+                  color:{% if c.id == campagne_id %}#fff{% else %}#333{% endif %};">
+            {{ c.nom }}
+        </a>
+        {% endfor %}
+    </div>
+
+    <!-- Compteurs + filtres -->
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:16px;flex-wrap:wrap;">
+        <a href="/superviseur/listing?campagne_id={{ campagne_id }}&filtre=non_ok_envoi_mail"
+           style="padding:7px 16px;border-radius:20px;font-size:13px;font-weight:600;text-decoration:none;
+                  background:{% if filtre=='non_ok_envoi_mail' %}#D85A30{% else %}#f0e8e5{% endif %};
+                  color:{% if filtre=='non_ok_envoi_mail' %}#fff{% else %}#D85A30{% endif %};">
+            📭 À mailer — {{ total_non_ok }}
+        </a>
+        <a href="/superviseur/listing?campagne_id={{ campagne_id }}&filtre=ok_envoi_mail"
+           style="padding:7px 16px;border-radius:20px;font-size:13px;font-weight:600;text-decoration:none;
+                  background:{% if filtre=='ok_envoi_mail' %}#1D9E75{% else %}#e5f5ef{% endif %};
+                  color:{% if filtre=='ok_envoi_mail' %}#fff{% else %}#1D9E75{% endif %};">
+            ✅ Mailés — {{ total_ok }}
+        </a>
+
+        <!-- Recherche -->
+        <form method="get" action="/superviseur/listing" style="display:flex;gap:6px;margin-left:auto;">
+            <input type="hidden" name="campagne_id" value="{{ campagne_id }}">
+            <input type="hidden" name="filtre" value="{{ filtre }}">
+            <input type="text" name="search" value="{{ search }}" placeholder="Recherche agence / ville..."
+                   style="padding:6px 12px;border:1px solid #ccc;border-radius:20px;font-size:13px;width:220px;">
+            <button type="submit" style="padding:6px 14px;border-radius:20px;background:#2C2C2A;color:#fff;border:none;font-size:13px;cursor:pointer;">🔍</button>
+        </form>
+
+        <!-- Bouton envoi masse -->
+        {% if filtre == 'non_ok_envoi_mail' and total_non_ok > 0 %}
+        <button onclick="envoyerTout()" id="btn-bulk"
+                style="padding:7px 18px;border-radius:20px;background:#185FA5;color:#fff;border:none;font-size:13px;font-weight:700;cursor:pointer;">
+            📨 Envoyer tout ({{ total_non_ok }})
+        </button>
+        {% endif %}
+    </div>
+
+    <!-- Table prospects -->
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Agence</th>
+                <th>Ville</th>
+                <th>Email</th>
+                <th>Agent</th>
+                <th>Statut mail</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in prospects %}
+            <tr id="row-{{ p.id }}">
+                <td><strong>{{ p.nom_agence }}</strong></td>
+                <td>{{ p.ville or '—' }}</td>
+                <td style="font-size:12px;">{{ p.email or '—' }}</td>
+                <td style="font-size:12px;">{{ p.agent_nom or '—' }}</td>
+                <td>
+                    {% if p.statut_email == 'ok_envoi_mail' %}
+                    <span class="pill-green" style="font-size:11px;">✅ Mailé</span>
+                    {% if p.email_envoye_at %}
+                    <span style="font-size:10px;color:#888;display:block;">{{ p.email_envoye_at | fmt_date }}</span>
+                    {% endif %}
+                    {% else %}
+                    <span style="background:#fdecea;color:#D85A30;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;">📭 À mailer</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if p.statut_email == 'non_ok_envoi_mail' and p.email %}
+                    <button onclick="envoyerMail({{ p.id }}, {{ campagne_id }}, this)"
+                            class="btn-sm btn-primary" style="font-size:12px;">
+                        📨 Envoyer
+                    </button>
+                    {% elif not p.email %}
+                    <span style="font-size:11px;color:#aaa;">Pas d'email</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="empty-cell">Aucun prospect</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+async function envoyerMail(prospectId, campagneId, btn) {
+    btn.disabled = true;
+    btn.textContent = '⏳...';
+
+    const fd = new FormData();
+    fd.append('prospect_id', prospectId);
+    fd.append('campagne_id', campagneId);
+
+    const resp = await fetch('/superviseur/envoyer-mail', {method: 'POST', body: fd});
+    const data = await resp.json();
+
+    if (data.ok) {
+        const row = document.getElementById('row-' + prospectId);
+        const statutCell = row.cells[4];
+        statutCell.innerHTML = '<span class="pill-green" style="font-size:11px;">✅ Mailé</span>';
+        btn.closest('td').innerHTML = '';
+    } else {
+        btn.textContent = '❌ Erreur';
+        btn.disabled = false;
+        alert('Erreur : ' + (data.error || 'inconnue'));
+    }
+}
+
+async function envoyerTout() {
+    const btn = document.getElementById('btn-bulk');
+    if (!confirm('Envoyer les mails à tous les prospects non mailés ?')) return;
+    btn.disabled = true;
+    btn.textContent = '⏳ Envoi en cours...';
+
+    const fd = new FormData();
+    fd.append('campagne_id', {{ campagne_id }});
+
+    const resp = await fetch('/superviseur/envoyer-mails-bulk', {method: 'POST', body: fd});
+    const data = await resp.json();
+
+    if (data.ok) {
+        btn.textContent = '✅ ' + data.envoyes + ' envoyés' + (data.erreurs ? ' / ' + data.erreurs + ' erreurs' : '');
+        setTimeout(() => location.reload(), 1500);
+    } else {
+        btn.textContent = '❌ Erreur';
+        btn.disabled = false;
+        alert(data.error || 'Erreur inconnue');
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Mode d'emploi — Dossiers démo{% endblock %}
+{% block screen_name %}MODE D'EMPLOI{% endblock %}
+{% block content %}
+<style>
+.ai{max-width:860px;margin:22px auto;padding:0 14px;font-size:16px;line-height:1.5;color:#222}
+.ai h1{font-size:24px;font-weight:800;color:#185FA5;margin-bottom:4px}
+.ai .sous{color:#555;margin-bottom:16px}
+.ai .etape{background:#fff;border-radius:12px;box-shadow:0 1px 8px rgba(0,0,0,.08);padding:14px 18px;margin-bottom:12px;display:grid;grid-template-columns:44px 1fr;gap:12px}
+.ai .num{width:38px;height:38px;border-radius:50%;background:#185FA5;color:#fff;font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center}
+.ai h2{font-size:17px;margin-bottom:4px}
+.ai ul{margin:4px 0 0 18px}.ai li{margin:2px 0}
+.ai .regle{background:#fff8e1;border:1px solid #f0d48a;border-radius:10px;padding:10px 14px;margin-bottom:12px}
+.ai .btn{display:inline-block;padding:9px 16px;border-radius:9px;background:#185FA5;color:#fff;font-weight:800;text-decoration:none}
+</style>
+<div class="ai">
+  <a href="/dossiers" style="font-size:14px">← Retour aux dossiers</a>
+  <h1>📖 Comment préparer le dossier d'un resto</h1>
+  <div class="sous">Pour chaque resto, vous rassemblez ce qu'il faut pour construire sa démo. Vous n'avez rien à découper ni à mettre en forme.</div>
+
+  <div class="regle"><b>À retenir :</b> déposez les captures d'écran et les PDF <b>tels quels</b>. Je découpe les photos moi-même. Ne passez pas de temps à retoucher les images.</div>
+
+  <div class="etape"><div class="num">1</div><div><h2>Choisissez un resto</h2>
+    Dans la liste, prenez le premier resto « <b>À faire</b> » et cliquez sur <b>Dossier</b>.</div></div>
+
+  <div class="etape"><div class="num">2</div><div><h2>Ouvrez sa fiche Google</h2>
+    Cliquez sur <b>📍 Ouvrir la fiche Google</b>. Regardez : ses photos, ses horaires, son site, ses avis, sa carte si elle y est.</div></div>
+
+  <div class="etape"><div class="num">3</div><div><h2>Ses sites et liens</h2>
+    <ul><li><b>A-t-il un site à lui ?</b> Oui seulement si c'est son propre site. Une page Facebook, Instagram, Uber Eats ou Takeaway n'est <b>pas</b> un site à lui.</li>
+    <li>Collez l'adresse de son site, de sa page Facebook, Instagram, <b>TikTok</b>, et de ses pages Uber Eats, Takeaway ou Deliveroo s'il y est.</li>
+    <li>Recopiez ses <b>horaires</b>.</li>
+    <li><b>Instagram et TikTok :</b> cherchez son compte (sur sa fiche Google, son site, sa page Facebook, ou en tapant son nom dans Instagram et dans TikTok). Si vous le trouvez, collez le lien. Si vous avez cherché et ne trouvez rien, cochez « Pas d'Instagram » et / ou « Pas de TikTok » : ne laissez pas vide, c'est une information utile pour nous. Notez aussi dans Remarques s'il publie régulièrement ou non (par exemple « poste chaque semaine » ou « dernière publication en 2024 »).</li></ul></div></div>
+
+  <div class="etape"><div class="num">4</div><div><h2>Déposez les fichiers</h2>
+    <ul><li><b>Logo</b> : son logo, le plus grand possible (sur son site ou sa page Facebook).</li>
+    <li><b>Carte / menu</b> : son menu en PDF, en photo, ou des <b>captures d'écran</b> de sa carte (site, Uber Eats, Takeaway, Facebook).</li>
+    <li><b>Images</b> : les belles photos de ses plats, de sa devanture, de sa salle.</li></ul>
+    Pour déposer : cliquez dans le cadre (vous pouvez choisir <b>plusieurs fichiers d'un coup</b>), ou glissez-les, ou faites une capture d'écran et collez avec <b>Ctrl + V</b>.</div></div>
+
+  <div class="etape"><div class="num">5</div><div><h2>Les 10 plats à montrer en premier</h2>
+    Choisissez les <b>10 plats les plus parlants</b> : ceux qu'il met en avant, les plus vendus, les plus appétissants. Pour chacun : le <b>nom</b>, le <b>prix</b> et la <b>catégorie</b> (Pizzas, Burgers, Desserts…).<br>
+    <b>Le prix :</b> s'il est sur Uber Eats ou Takeaway, prenez le prix <b>de la plateforme</b>. Sinon, celui de sa carte.<br>
+    La photo est facultative : laissez « sans photo », je la choisirai.</div></div>
+
+  <div class="etape"><div class="num">6</div><div><h2>Pour le produit final</h2>
+    Si vous le pouvez : collez le <b>texte de toute la carte</b>, sa <b>présentation</b> (copiée de Google ou Facebook), cochez ce qu'il propose (à emporter, livraison, sur place) et notez les frais de livraison s'ils sont indiqués.</div></div>
+
+  <div class="etape"><div class="num">7</div><div><h2>Terminez</h2>
+    Cochez <b>« Dossier prêt »</b> quand vous avez mis l'essentiel (logo, carte, images, 10 plats), puis cliquez sur <b>« Enregistrer et passer au suivant »</b>. Le resto part alors dans l'outil d'appel.</div></div>
+
+  <div class="regle"><b>Cas particuliers</b><ul>
+    <li><b>Carte introuvable</b> : écrivez « carte introuvable » dans Remarques et cochez quand même « Dossier prêt » après avoir déposé tout le reste.</li>
+    <li><b>Resto fermé ou qui n'existe plus</b> : écrivez « fermé » dans Remarques et <b>ne cochez pas</b> « Dossier prêt ».</li>
+    <li><b>Une grande chaîne</b> (Domino's, Pizza Hut…) : passez, elle n'est pas dans la liste par défaut.</li>
+    <li><b>Un doute</b> : écrivez-le dans Remarques, on regarde ensemble.</li></ul></div>
+  <a class="btn" href="/dossiers">Commencer</a>
+</div>
+{% endblock %}

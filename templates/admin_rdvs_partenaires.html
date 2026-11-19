@@ -1,0 +1,312 @@
+{% extends "base.html" %}
+{% block title %}RDV Partenaires — TOKTOW{% endblock %}
+
+{% block extra_head %}
+<style>
+.wrap { max-width: 1400px; margin: 0 auto; padding: 20px; }
+.filter-bar { background:#fff; border-radius:10px; padding:14px 20px; box-shadow:0 2px 8px rgba(0,0,0,.08); margin-bottom:20px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.filter-bar select { padding:7px 12px; border:1px solid #ddd; border-radius:6px; font-size:14px; background:#f8f9fa; }
+.btn-filtre { padding:7px 16px; background:#1a1a2e; color:#fff; border:none; border-radius:6px; cursor:pointer; font-size:14px; }
+.btn-reset { padding:7px 12px; background:#e9ecef; color:#555; border:none; border-radius:6px; cursor:pointer; font-size:13px; text-decoration:none; }
+.table-wrap { background:#fff; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,.08); overflow:hidden; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+thead th { background:#f8f9fa; padding:10px 12px; text-align:left; font-size:10px; font-weight:700; text-transform:uppercase; color:#888; border-bottom:2px solid #eee; white-space:nowrap; }
+tbody tr { border-bottom:1px solid #f5f5f5; cursor:pointer; transition:background .12s; }
+tbody tr:hover { background:#f0f4ff; }
+tbody td { padding:10px 12px; vertical-align:middle; }
+.badge { padding:2px 8px; border-radius:10px; font-size:11px; font-weight:600; white-space:nowrap; }
+.badge-valide { background:#d4edda; color:#155724; }
+.badge-confirme { background:#cce5ff; color:#004085; }
+.badge-reserve { background:#fff3cd; color:#856404; }
+.badge-vendu { background:#d4edda; color:#155724; }
+.badge-refus { background:#f8d7da; color:#721c24; }
+.badge-attente { background:#fff3cd; color:#856404; }
+.btn-listen { padding:4px 10px; border:none; border-radius:4px; font-size:11px; cursor:pointer; font-weight:600; background:#e8f4fd; color:#0d6efd; }
+.btn-listen:hover { background:#cce5ff; }
+.sub { font-size:11px; color:#aaa; margin-top:2px; }
+.empty-msg { text-align:center; padding:40px; color:#aaa; }
+/* Panneau détail */
+#detail-panel { position:fixed; top:0; right:-500px; width:480px; height:100vh; background:#fff; box-shadow:-4px 0 24px rgba(0,0,0,.15); z-index:8000; transition:right .25s ease; overflow-y:auto; display:flex; flex-direction:column; }
+#detail-panel.open { right:0; }
+#detail-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.3); z-index:7999; }
+#detail-overlay.open { display:block; }
+.dp-header { padding:18px 20px 14px; background:linear-gradient(135deg,#1a1a2e,#2d2d5e); color:#fff; display:flex; justify-content:space-between; align-items:center; flex-shrink:0; }
+.dp-header h3 { margin:0; font-size:15px; }
+.dp-close { background:none; border:none; color:#fff; font-size:22px; cursor:pointer; line-height:1; opacity:.7; }
+.dp-close:hover { opacity:1; }
+.dp-body { padding:18px 20px; flex:1; }
+.dp-section { margin-bottom:18px; }
+.dp-section-title { font-size:10px; font-weight:700; text-transform:uppercase; color:#888; letter-spacing:.5px; margin-bottom:8px; padding-bottom:5px; border-bottom:1px solid #f0f0f0; }
+.dp-row { display:flex; gap:8px; margin-bottom:6px; font-size:13px; }
+.dp-lbl { color:#888; min-width:110px; flex-shrink:0; font-size:12px; }
+.dp-val { color:#1a1a2e; font-weight:500; word-break:break-word; }
+.dp-val a { color:#0d6efd; text-decoration:none; }
+.dp-val a:hover { text-decoration:underline; }
+.dp-comment { background:#f8f9fa; border-radius:6px; padding:10px 12px; font-size:13px; color:#333; line-height:1.5; white-space:pre-wrap; word-break:break-word; }
+.dp-badge { padding:2px 8px; border-radius:10px; font-size:11px; font-weight:600; }
+/* Modal audio */
+#audio-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:9999; align-items:center; justify-content:center; }
+#audio-modal.open { display:flex; }
+#audio-box { background:#fff; border-radius:12px; padding:24px 28px; min-width:340px; box-shadow:0 8px 32px rgba(0,0,0,.2); position:relative; }
+#audio-box h4 { margin:0 0 14px; font-size:15px; color:#1a1a2e; }
+#audio-box audio { width:100%; }
+#audio-close { position:absolute; top:10px; right:14px; background:none; border:none; font-size:20px; cursor:pointer; color:#aaa; }
+#audio-close:hover { color:#333; }
+</style>
+{% endblock %}
+
+{% block screen_name %}RDV Partenaires{% endblock %}
+
+{% block content %}
+<div class="wrap">
+
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+  <h2 style="margin:0;font-size:20px;color:#1a1a2e;">RDV Partenaires</h2>
+  <span style="font-size:13px;color:#888;">{{ rdvs|length }} RDV</span>
+</div>
+
+<div class="filter-bar">
+  <form method="get" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%">
+    <select name="centre_id">
+      <option value="">— Tous les centres —</option>
+      {% for c in centres %}
+      <option value="{{ c.id }}" {% if filtre_centre==c.id %}selected{% endif %}>{{ c.nom_societe }}</option>
+      {% endfor %}
+    </select>
+    <select name="statut">
+      <option value="">— Tous les statuts —</option>
+      <option value="valide"   {% if filtre_statut=='valide' or filtre_statut is none %}selected{% endif %}>✅ Validé</option>
+      <option value="confirme" {% if filtre_statut=='confirme' %}selected{% endif %}>📧 Confirmé</option>
+      <option value="reserve"  {% if filtre_statut=='reserve'  %}selected{% endif %}>⏳ Réservé</option>
+    </select>
+    <select name="enreg">
+      <option value="">— Enregistrement —</option>
+      <option value="1" {% if filtre_enreg=='1' %}selected{% endif %}>▶ Avec enregistrement</option>
+      <option value="0" {% if filtre_enreg=='0' %}selected{% endif %}>✗ Sans enregistrement</option>
+    </select>
+    <button class="btn-filtre" type="submit">Filtrer</button>
+    {% if filtre_centre or filtre_statut or filtre_enreg %}
+    <a href="/admin/rdvs-partenaires" class="btn-reset">Réinitialiser</a>
+    {% endif %}
+  </form>
+</div>
+
+<div class="table-wrap">
+  {% if rdvs %}
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Date / Heure</th>
+        <th>Centre</th>
+        <th>Agent TA</th>
+        <th>Contact / Société</th>
+        <th>Commercial</th>
+        <th>Statut</th>
+        <th>Résultat</th>
+        <th>Enregistrement</th>
+        <th>Commentaire</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in rdvs %}
+    <tr onclick="ouvrirDetail({{ r.id }}, event)">
+      <td style="color:#bbb;font-size:11px">{{ r.id }}</td>
+      <td>
+        <strong>{{ r.date_rdv[8:10] }}/{{ r.date_rdv[5:7] }}/{{ r.date_rdv[:4] }}</strong>
+        <div class="sub">{{ r.heure_rdv }}</div>
+      </td>
+      <td style="font-size:12px;font-weight:600">{{ r.centre_nom or '—' }}</td>
+      <td style="font-size:12px">{{ r.agent_nom or '—' }}</td>
+      <td>
+        <div style="font-weight:600">{{ r.nom_societe_prospect or '—' }}</div>
+        <div class="sub">{{ r.prenom_contact or '' }} {{ r.nom_contact or '' }}</div>
+      </td>
+      <td style="font-size:12px">{{ r.commercial_nom or '—' }}</td>
+      <td>
+        {% if r.statut == 'valide' %}<span class="badge badge-valide">✅ Validé</span>
+        {% elif r.statut == 'confirme' %}<span class="badge badge-confirme">📧 Confirmé</span>
+        {% elif r.statut == 'reserve' %}<span class="badge badge-reserve">⏳ Réservé</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if r.resultat == 'vendu' %}<span class="badge badge-vendu">✅ Vendu</span>
+        {% elif r.resultat == 'refus' %}<span class="badge badge-refus">✗ Refus</span>
+        {% elif r.resultat %}<span class="badge">{{ r.resultat }}</span>
+        {% else %}<span style="color:#ddd;font-size:11px">—</span>{% endif %}
+      </td>
+      <td style="text-align:center">
+        {% if r.enregistrement_path %}
+        <button class="btn-listen" onclick="ecouterRdv({{ r.id }}, '{{ r.enregistrement_path }}')">▶ Écouter</button>
+        {% else %}<span style="color:#ddd;font-size:11px">✗</span>{% endif %}
+      </td>
+      <td style="font-size:11px;color:#888;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+        {{ r.commentaire or '—' }}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-msg">Aucun RDV trouvé.</div>
+  {% endif %}
+</div>
+
+</div>
+
+<!-- Overlay + Panneau détail -->
+<div id="detail-overlay" onclick="fermerDetail()"></div>
+<div id="detail-panel">
+  <div class="dp-header">
+    <h3 id="dp-titre">Détail RDV</h3>
+    <button class="dp-close" onclick="fermerDetail()">✕</button>
+  </div>
+  <div class="dp-body" id="dp-body">
+    <div style="text-align:center;padding:40px;color:#aaa">Chargement…</div>
+  </div>
+</div>
+
+<!-- Modal audio -->
+<div id="audio-modal">
+  <div id="audio-box">
+    <button id="audio-close" onclick="fermerAudio()">✕</button>
+    <h4 id="audio-titre">Enregistrement RDV</h4>
+    <audio id="audio-player" controls></audio>
+    <div style="text-align:right;margin-top:10px">
+      <button id="audio-download-btn" onclick="" style="font-size:13px;color:#16a34a;font-weight:600;padding:5px 12px;background:#f0fdf4;border:1px solid #86efac;border-radius:6px;cursor:pointer">⬇ Télécharger</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function ouvrirDetail(rdvId, event) {
+    if (event.target.closest('button, input, a')) return;
+    document.getElementById('dp-titre').textContent = 'RDV #' + rdvId;
+    document.getElementById('dp-body').innerHTML = '<div style="text-align:center;padding:40px;color:#aaa">Chargement…</div>';
+    document.getElementById('detail-panel').classList.add('open');
+    document.getElementById('detail-overlay').classList.add('open');
+
+    const resp = await fetch('/admin/rdv-partenaires/detail/' + rdvId);
+    const json = await resp.json();
+    if (!json.ok) { document.getElementById('dp-body').innerHTML = '<p style="color:red">Erreur : ' + (json.msg||'?') + '</p>'; return; }
+    const r = json.rdv;
+
+    function val(v) { return v || '—'; }
+    function badge(resultat) {
+        const map = {vendu:'badge-vendu', refus:'badge-refus', paye:'badge-paye'};
+        const labels = {vendu:'✅ Vendu', refus:'✗ Refus', paye:'💶 Payé'};
+        const cls = map[resultat] || 'badge-attente';
+        const lbl = labels[resultat] || '⏳ En attente';
+        return '<span class="dp-badge '+cls+'">'+lbl+'</span>';
+    }
+    function statBadge(s) {
+        const m = {valide:'badge-valide', confirme:'badge-confirme', reserve:'badge-reserve'};
+        const l = {valide:'✅ Validé', confirme:'📧 Confirmé', reserve:'⏳ Réservé'};
+        return '<span class="dp-badge '+(m[s]||'badge-attente')+'">'+(l[s]||s)+'</span>';
+    }
+
+    let html = '';
+
+    html += '<div class="dp-section">';
+    html += '<div class="dp-section-title">Rendez-vous</div>';
+    html += '<div class="dp-row"><span class="dp-lbl">Date / Heure</span><span class="dp-val">'+(r.date_rdv ? r.date_rdv.slice(8,10)+'/'+r.date_rdv.slice(5,7)+'/'+r.date_rdv.slice(0,4) : '—')+' à '+val(r.heure_rdv)+'</span></div>';
+    html += '<div class="dp-row"><span class="dp-lbl">Statut</span><span class="dp-val">'+statBadge(r.statut)+'</span></div>';
+    html += '<div class="dp-row"><span class="dp-lbl">Résultat</span><span class="dp-val">'+badge(r.resultat)+'</span></div>';
+    html += '<div class="dp-row"><span class="dp-lbl">Centre</span><span class="dp-val">'+val(r.centre_nom)+'</span></div>';
+    html += '<div class="dp-row"><span class="dp-lbl">Agent TA</span><span class="dp-val">'+val(r.agent_nom)+'</span></div>';
+    html += '<div class="dp-row"><span class="dp-lbl">Commercial</span><span class="dp-val">'+val(r.commercial_nom)+'</span></div>';
+    html += '</div>';
+
+    html += '<div class="dp-section">';
+    html += '<div class="dp-section-title">Contact prospect</div>';
+    html += '<div class="dp-row"><span class="dp-lbl">Nom / Prénom</span><span class="dp-val">'+val(r.prenom_contact)+' '+val(r.nom_contact)+'</span></div>';
+    html += '<div class="dp-row"><span class="dp-lbl">Société</span><span class="dp-val">'+val(r.nom_societe_prospect)+'</span></div>';
+    if (r.tel_fixe)     html += '<div class="dp-row"><span class="dp-lbl">Tél fixe</span><span class="dp-val"><a href="tel:'+r.tel_fixe+'">'+r.tel_fixe+'</a></span></div>';
+    if (r.tel_portable) html += '<div class="dp-row"><span class="dp-lbl">Tél portable</span><span class="dp-val"><a href="tel:'+r.tel_portable+'">'+r.tel_portable+'</a></span></div>';
+    if (r.email_prospect) html += '<div class="dp-row"><span class="dp-lbl">Email</span><span class="dp-val"><a href="mailto:'+r.email_prospect+'">'+r.email_prospect+'</a></span></div>';
+    if (r.secteur_activite) html += '<div class="dp-row"><span class="dp-lbl">Secteur</span><span class="dp-val">'+r.secteur_activite+'</span></div>';
+    if (r.adresse || r.code_postal || r.localite) {
+        const adr = [r.adresse, r.code_postal && r.localite ? r.code_postal+' '+r.localite : (r.code_postal||r.localite)].filter(Boolean).join(', ');
+        html += '<div class="dp-row"><span class="dp-lbl">Adresse</span><span class="dp-val">'+adr+'</span></div>';
+    }
+    if (r.nombre_commerciaux !== null && r.nombre_commerciaux !== undefined) html += '<div class="dp-row"><span class="dp-lbl">Nb commerciaux</span><span class="dp-val">'+r.nombre_commerciaux+'</span></div>';
+    if (r.site_web) html += '<div class="dp-row"><span class="dp-lbl">Site web</span><span class="dp-val"><a href="'+r.site_web+'" target="_blank">'+r.site_web+'</a></span></div>';
+    html += '</div>';
+
+    if (r.commentaire) {
+        html += '<div class="dp-section">';
+        html += '<div class="dp-section-title">Commentaire TA</div>';
+        html += '<div class="dp-comment">'+r.commentaire+'</div>';
+        html += '</div>';
+    }
+
+    if (r.hlr_valide !== null || r.hlr_operateur) {
+        html += '<div class="dp-section">';
+        html += '<div class="dp-section-title">HLR Lookup</div>';
+        if (r.hlr_valide !== null) html += '<div class="dp-row"><span class="dp-lbl">Valide</span><span class="dp-val">'+(r.hlr_valide ? '✅ Oui' : '✗ Non')+'</span></div>';
+        if (r.hlr_operateur) html += '<div class="dp-row"><span class="dp-lbl">Opérateur</span><span class="dp-val">'+r.hlr_operateur+'</span></div>';
+        if (r.hlr_type)      html += '<div class="dp-row"><span class="dp-lbl">Type</span><span class="dp-val">'+r.hlr_type+'</span></div>';
+        html += '</div>';
+    }
+
+    html += '<div class="dp-section">';
+    html += '<div class="dp-section-title">Enregistrement audio</div>';
+    if (r.enregistrement_path) {
+        const encPath = r.enregistrement_path.replace(/'/g, "\\'");
+        html += '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">';
+        html += '<button class="btn-listen" style="font-size:13px;padding:6px 14px" onclick="ecouterRdv('+r.id+',\''+encPath+'\')">&#9654; Écouter</button>';
+        html += '<button class="btn-listen" style="font-size:13px;padding:6px 14px;background:#f0fdf4;color:#16a34a;border:1px solid #86efac" onclick="telechargerRdv('+r.id+',\''+encPath+'\')">&#11015; Télécharger</button>';
+        html += '</div>';
+    } else {
+        html += '<span style="color:#aaa;font-size:13px">Aucun enregistrement uploadé</span>';
+    }
+    html += '</div>';
+
+    html += '<div class="dp-section">';
+    html += '<div class="dp-section-title">Dates système</div>';
+    if (r.reserve_at)              html += '<div class="dp-row"><span class="dp-lbl">Réservé le</span><span class="dp-val">'+r.reserve_at.slice(0,16).replace('T',' ')+'</span></div>';
+    if (r.valide_at)               html += '<div class="dp-row"><span class="dp-lbl">Validé le</span><span class="dp-val">'+r.valide_at.slice(0,16).replace('T',' ')+'</span></div>';
+    if (r.confirmation_envoyee_at) html += '<div class="dp-row"><span class="dp-lbl">Confirmation</span><span class="dp-val">'+r.confirmation_envoyee_at.slice(0,16).replace('T',' ')+'</span></div>';
+    if (r.date_facturation)        html += '<div class="dp-row"><span class="dp-lbl">Facturable le</span><span class="dp-val">'+r.date_facturation.slice(8,10)+'/'+r.date_facturation.slice(5,7)+'/'+r.date_facturation.slice(0,4)+'</span></div>';
+    html += '</div>';
+
+    document.getElementById('dp-body').innerHTML = html;
+    document.getElementById('dp-titre').textContent = 'RDV #' + r.id + ' — ' + (r.nom_societe_prospect || ((r.prenom_contact||'') + ' ' + (r.nom_contact||'')) || '—');
+}
+
+function fermerDetail() {
+    document.getElementById('detail-panel').classList.remove('open');
+    document.getElementById('detail-overlay').classList.remove('open');
+}
+
+function ecouterRdv(rdvId, filename) {
+    const player = document.getElementById('audio-player');
+    const url = '/admin/rdv-partenaires/enregistrement/' + rdvId;
+    player.src = url;
+    document.getElementById('audio-titre').textContent = 'Enregistrement RDV #' + rdvId + ' — ' + filename;
+    document.getElementById('audio-download-btn').onclick = function() { telechargerRdv(rdvId, filename); };
+    document.getElementById('audio-modal').classList.add('open');
+    player.play();
+}
+function telechargerRdv(rdvId, filename) {
+    const a = document.createElement('a');
+    a.href = '/admin/rdv-partenaires/download/' + rdvId;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+}
+function fermerAudio() {
+    const player = document.getElementById('audio-player');
+    player.pause();
+    player.src = '';
+    document.getElementById('audio-modal').classList.remove('open');
+}
+document.getElementById('audio-modal').addEventListener('click', function(e) {
+    if (e.target === this) fermerAudio();
+});
+</script>
+{% endblock %}

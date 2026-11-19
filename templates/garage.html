@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Garage — TOKTOW{% endblock %}
+{% block body_class %}body-admin{% endblock %}
+{% block header_class %}header-admin{% endblock %}
+{% block screen_name %}GARAGE{% endblock %}
+
+{% block content %}
+<div class="recap-container">
+    <h1 class="page-title">
+        GARAGE
+        {% if stats.plus_ancienne %}
+        — du {{ stats.plus_ancienne | fmt_date }} au {{ stats.plus_recente | fmt_date }}
+        {% endif %}
+    </h1>
+
+    <div class="stats-bar">
+        <div class="stat-box">
+            <span class="stat-val">{{ stats.total }}</span>
+            <span class="stat-lbl">Fiches en garage</span>
+        </div>
+    </div>
+
+    {% if fiches %}
+    <div class="garage-toolbar">
+        <button type="button" class="btn-secondary" onclick="selectAll()">Tout sélectionner</button>
+        <button type="button" class="btn-secondary" onclick="deselectAll()">Désélectionner</button>
+        <select id="agent-dest-batch" class="input-md">
+            <option value="">— Agent destination —</option>
+            {% for ag in agents_actifs %}
+            <option value="{{ ag.id }}">{{ ag.prenom }} {{ ag.nom }}</option>
+            {% endfor %}
+        </select>
+        <button type="button" class="btn-primary" onclick="redistribuerBatch()">Redistribuer sélection</button>
+    </div>
+
+    <table class="data-table mt-2" id="garage-table">
+        <thead>
+            <tr>
+                <th><input type="checkbox" onchange="toggleAll(this)"></th>
+                <th>Agence</th>
+                <th>Ville</th>
+                <th>Téléphone</th>
+                <th>Email</th>
+                <th>Agent origine</th>
+                <th>Date entrée garage</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for f in fiches %}
+            <tr>
+                <td><input type="checkbox" class="garage-cb" value="{{ f.id }}"></td>
+                <td><strong>{{ f.nom_agence }}</strong></td>
+                <td>{{ f.ville or '—' }}</td>
+                <td>{{ f.telephone or '—' }}</td>
+                <td>{{ f.email or '—' }}</td>
+                <td class="text-muted">{{ f.agent_origine or '—' }}</td>
+                <td>{{ f.garage_date_entree | fmt_date }}</td>
+                <td>
+                    <form method="post" action="/garage/redistribuer"
+                          style="display:inline-flex;gap:4px;align-items:center">
+                        <input type="hidden" name="prospect_id" value="{{ f.id }}">
+                        <select name="agent_dest_id" class="input-sm">
+                            {% for ag in agents_actifs %}
+                            <option value="{{ ag.id }}">{{ ag.prenom }} {{ ag.nom }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn-sm btn-primary">→ Attribuer</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">Le garage est vide.</div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleAll(cb) {
+    document.querySelectorAll('.garage-cb').forEach(c => c.checked = cb.checked);
+}
+function selectAll() {
+    document.querySelectorAll('.garage-cb').forEach(c => c.checked = true);
+}
+function deselectAll() {
+    document.querySelectorAll('.garage-cb').forEach(c => c.checked = false);
+}
+
+async function redistribuerBatch() {
+    const agentId = document.getElementById('agent-dest-batch').value;
+    if (!agentId) { alert('Choisissez un agent destination'); return; }
+    const ids = [...document.querySelectorAll('.garage-cb:checked')].map(c => c.value);
+    if (!ids.length) { alert('Sélectionnez au moins une fiche'); return; }
+
+    let ok = 0, err = 0;
+    for (const pid of ids) {
+        const fd = new FormData();
+        fd.append('prospect_id', pid);
+        fd.append('agent_dest_id', agentId);
+        const r = await fetch('/garage/redistribuer', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) ok++; else err++;
+    }
+    alert(`${ok} fiche(s) redistribuée(s)${err ? ', ' + err + ' erreur(s)' : ''}`);
+    location.reload();
+}
+</script>
+{% endblock %}

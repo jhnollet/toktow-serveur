@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}Prod Call3 — TOKTOW{% endblock %}
+{% block body_class %}body-call3{% endblock %}
+{% block header_class %}header-call3{% endblock %}
+{% block screen_name %}CALL 3 — Onboarding{% endblock %}
+
+{% block content %}
+<div class="call2-layout">
+    <!-- Sidebar gauche : liste dossiers -->
+    <aside class="call2-sidebar call3-sidebar">
+        <h3 class="sidebar-title">Dossiers à traiter ({{ dossiers|length }})</h3>
+        {% for item in dossiers %}
+        <a href="/call3/prod?selected_id={{ item.cp_id }}"
+           class="bc-item {% if selected_id == item.cp_id %}bc-item-active{% endif %}">
+            <div class="bc-agence">{{ item.nom_agence }}</div>
+            <div class="bc-meta">
+                {{ item.prenom_contact or '' }} {{ item.nom_contact or '' }}
+                {% if item.pack_commande %}<span class="bc-pack">{{ item.pack_commande }}</span>{% endif %}
+            </div>
+            <div class="bc-footer">
+                <span class="status-badge status-{{ item.statut_actuel }}">
+                    {% if item.statut_actuel == 'paiement_recu' %}💰 Payé
+                    {% elif item.statut_actuel == 'en_attente_photos' %}📸 Photos
+                    {% elif item.statut_actuel == 'profils_crees' %}✓ Profils créés
+                    {% endif %}
+                </span>
+            </div>
+        </a>
+        {% else %}
+        <div class="empty-list">Aucun dossier à traiter</div>
+        {% endfor %}
+    </aside>
+
+    <!-- Zone principale -->
+    <div class="call2-main">
+        {% if fiche and appel %}
+        <div class="fiche-container call3-fiche">
+            <div class="fiche-header">
+                <div class="fiche-agence">{{ fiche.nom_agence }}</div>
+                <div class="fiche-meta">
+                    {{ fiche.ville or '' }} — {{ fiche.email or '' }}
+                    <span class="status-badge status-{{ fiche.statut_actuel }} ml-1">
+                        {% if fiche.statut_actuel == 'paiement_recu' %}💰 Paiement reçu
+                        {% elif fiche.statut_actuel == 'en_attente_photos' %}📸 En attente photos
+                        {% elif fiche.statut_actuel == 'profils_crees' %}✓ Profils créés
+                        {% endif %}
+                    </span>
+                </div>
+            </div>
+
+            <div class="call3-info-bar">
+                <div class="info-pill">Pack : <strong>{{ appel.pack_commande or '—' }}</strong></div>
+                <div class="info-pill">Prix : <strong>{{ appel.prix_final or '—' }} €</strong></div>
+                <div class="info-pill">Profils attendus : <strong>{{ nb_profils_attendus }}</strong></div>
+                <div class="info-pill">Contact : <strong>{{ appel.prenom_contact or '' }} {{ appel.nom_contact or '' }}</strong></div>
+            </div>
+
+            <!-- Formulaire encodage profils -->
+            {% if fiche.statut_actuel == 'paiement_recu' %}
+            <form method="post" action="/call3/sauvegarder-profils">
+                <input type="hidden" name="cp_id" value="{{ fiche.cp_id }}">
+                <input type="hidden" name="appel_id" value="{{ appel.id }}">
+                <input type="hidden" name="nb_profils" value="{{ nb_profils_attendus }}">
+
+                <h3 class="section-title">Encodage des agents du pack ({{ nb_profils_attendus }} profils)</h3>
+                <div class="profils-grid">
+                    {% for i in range(1, nb_profils_attendus + 1) %}
+                    {% set p = profils[i-1] if profils|length >= i else None %}
+                    <div class="profil-card">
+                        <div class="profil-num">Profil {{ i }}</div>
+                        <div class="field-row">
+                            <label>Nom</label>
+                            <input type="text" name="profil_nom_{{ i }}"
+                                   value="{{ p.nom if p else '' }}" placeholder="Nom">
+                        </div>
+                        <div class="field-row">
+                            <label>Prénom</label>
+                            <input type="text" name="profil_prenom_{{ i }}"
+                                   value="{{ p.prenom if p else '' }}" placeholder="Prénom">
+                        </div>
+                        <div class="field-row">
+                            <label>Fonction</label>
+                            <input type="text" name="profil_fonction_{{ i }}"
+                                   value="{{ p.fonction if p else '' }}" placeholder="Agent / Directeur">
+                        </div>
+                        <div class="field-row">
+                            <label>Mobile</label>
+                            <input type="tel" name="profil_mobile_{{ i }}"
+                                   value="{{ p.mobile if p else '' }}" placeholder="+32...">
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <div class="qual-buttons">
+                    <button type="submit" class="btn-qual btn-bc">
+                        💾 Sauvegarder — En attente photos
+                    </button>
+                </div>
+            </form>
+
+            {% elif fiche.statut_actuel == 'en_attente_photos' %}
+            <h3 class="section-title">Profils encodés</h3>
+            {% if profils %}
+            <div class="profils-grid">
+                {% for p in profils %}
+                <div class="profil-card profil-readonly">
+                    <div class="profil-num">Profil {{ loop.index }}</div>
+                    <div class="profil-line"><strong>{{ p.prenom }} {{ p.nom }}</strong></div>
+                    <div class="profil-line">{{ p.fonction or '—' }}</div>
+                    <div class="profil-line tel-val">{{ p.mobile or '—' }}</div>
+                    {% if p.profil_url %}
+                    <div class="profil-line"><a href="{{ p.profil_url }}" target="_blank">{{ p.profil_url }}</a></div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="attente-photos-msg">
+                <div class="photos-icon">📸</div>
+                <p>En attente des photos du client.</p>
+                <p>Le formulaire photo a été envoyé au directeur.</p>
+            </div>
+
+            <form method="post" action="/call3/marquer-profils-crees" style="display:inline">
+                <input type="hidden" name="cp_id" value="{{ fiche.cp_id }}">
+                <button type="submit" class="btn-qual btn-bc"
+                        onclick="return confirm('Confirmer la création des profils ?')">
+                    ✅ Profils créés sur HelloVecard
+                </button>
+            </form>
+
+            {% elif fiche.statut_actuel == 'profils_crees' %}
+            <h3 class="section-title">Profils créés ✓</h3>
+            {% if profils %}
+            <div class="profils-grid">
+                {% for p in profils %}
+                <div class="profil-card profil-done">
+                    <div class="profil-num">Profil {{ loop.index }}</div>
+                    <div class="profil-line"><strong>{{ p.prenom }} {{ p.nom }}</strong></div>
+                    <div class="profil-line">{{ p.fonction or '—' }}</div>
+                    <div class="profil-line tel-val">{{ p.mobile or '—' }}</div>
+                    {% if p.profil_url %}
+                    <div class="profil-line"><a href="{{ p.profil_url }}" target="_blank">Voir profil ↗</a></div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <form method="post" action="/call3/marquer-termine" style="display:inline">
+                <input type="hidden" name="cp_id" value="{{ fiche.cp_id }}">
+                <button type="submit" class="btn-qual btn-termine"
+                        onclick="return confirm('Confirmer la clôture du dossier ?')">
+                    🏁 Dossier terminé
+                </button>
+            </form>
+            {% endif %}
+        </div>
+
+        {% elif dossiers|length > 0 %}
+        <div class="select-hint">
+            <div class="select-icon">←</div>
+            <p>Sélectionnez un dossier dans la liste</p>
+        </div>
+        {% else %}
+        <div class="no-fiche">
+            <div class="no-fiche-icon">✓</div>
+            <h2>Aucun dossier en cours</h2>
+            <a href="/call3/recap" class="btn-primary">Voir le récapitulatif</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Créer votre carte HelloPass</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #0f1c2e 0%, #1a3a5c 100%);
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .page-wrapper {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  .hv-header {
+    text-align: center;
+    padding: 32px 0 24px;
+    color: #fff;
+  }
+  .hv-header .logo-title {
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: #f8c94b;
+  }
+  .hv-header .logo-sub {
+    font-size: 1rem;
+    color: #a8c8e8;
+    margin-top: 4px;
+  }
+  .hv-header .welcome-msg {
+    margin-top: 14px;
+    font-size: 1.05rem;
+    color: #d0e8ff;
+  }
+  .hv-header .welcome-msg strong {
+    color: #fff;
+  }
+
+  /* Progress */
+  .progress-bar {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 28px;
+  }
+  .step-dot {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.15);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.85rem; font-weight: 700;
+    transition: background 0.3s;
+    border: 2px solid transparent;
+  }
+  .step-dot.active { background: #f8c94b; color: #0f1c2e; }
+  .step-dot.done   { background: #1D9E75; color: #fff; }
+  .step-line {
+    width: 40px; height: 2px;
+    background: rgba(255,255,255,0.2);
+    align-self: center;
+  }
+
+  /* Card */
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 16px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+  }
+  .section-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #1a3a5c;
+    margin-bottom: 20px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-title .step-badge {
+    background: #1a3a5c;
+    color: #f8c94b;
+    border-radius: 50%;
+    width: 26px; height: 26px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8rem; font-weight: 800;
+    flex-shrink: 0;
+  }
+
+  /* Template selector */
+  .templates-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 12px;
+  }
+  .template-card {
+    border: 2.5px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 12px 8px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .template-card:hover { border-color: #1a3a5c; transform: translateY(-2px); }
+  .template-card.selected {
+    border-color: var(--tc, #1D9E75);
+    background: #f0fff8;
+    box-shadow: 0 0 0 3px rgba(29,158,117,0.15);
+  }
+  .template-card input[type="radio"] { position: absolute; opacity: 0; }
+  .template-emoji { font-size: 1.8rem; margin-bottom: 6px; }
+  .template-label { font-size: 0.8rem; font-weight: 700; color: #1a3a5c; margin-bottom: 8px; }
+  .template-btns { display: flex; flex-direction: column; gap: 4px; }
+  .template-btn {
+    border-radius: 6px;
+    padding: 4px 6px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #fff;
+    background: var(--tc, #1D9E75);
+  }
+  .check-mark {
+    position: absolute;
+    top: 6px; right: 6px;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--tc, #1D9E75);
+    color: #fff;
+    display: none;
+    align-items: center; justify-content: center;
+    font-size: 0.7rem;
+  }
+  .template-card.selected .check-mark { display: flex; }
+
+  /* Form fields */
+  .form-group { margin-bottom: 18px; }
+  .form-group label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 6px;
+  }
+  .form-group input[type="text"],
+  .form-group input[type="url"] {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1.5px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-group input:focus { border-color: #1a3a5c; }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 2px dashed #d1d5db;
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: #f9fafb;
+  }
+  .upload-zone:hover { border-color: #1a3a5c; background: #f0f4ff; }
+  .upload-zone.has-file { border-color: #1D9E75; background: #f0fff8; }
+  .upload-zone input[type="file"] { display: none; }
+  .upload-icon { font-size: 2rem; margin-bottom: 8px; }
+  .upload-text { font-size: 0.85rem; color: #6b7280; }
+  .upload-preview {
+    max-width: 120px; max-height: 80px;
+    object-fit: contain;
+    border-radius: 8px;
+    margin-top: 8px;
+    display: none;
+  }
+
+  /* Réseaux sociaux */
+  .reseaux-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .reseau-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 2px solid #e5e7eb;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+  }
+  .reseau-check:hover { border-color: #9ca3af; }
+  .reseau-check.selected { border-color: var(--rc, #1877F2); background: #f8faff; }
+  .reseau-check input[type="checkbox"] { display: none; }
+  .reseau-dot {
+    width: 28px; height: 28px;
+    border-radius: 8px;
+    background: var(--rc, #888);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.7rem; font-weight: 800;
+    flex-shrink: 0;
+  }
+  .reseau-name { font-size: 0.8rem; font-weight: 600; color: #374151; }
+  .max-warn {
+    font-size: 0.8rem;
+    color: #ef4444;
+    margin-bottom: 12px;
+    display: none;
+  }
+  .max-warn.visible { display: block; }
+
+  /* Liens réseaux */
+  .liens-container { display: flex; flex-direction: column; gap: 10px; }
+  .lien-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: #f9fafb;
+    border-radius: 10px;
+    border: 1.5px solid #e5e7eb;
+  }
+  .lien-badge {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    background: var(--lc, #888);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.7rem; font-weight: 800;
+    flex-shrink: 0;
+  }
+  .lien-badge.google-badge {
+    background: linear-gradient(135deg, #4285F4, #34A853, #FBBC05, #EA4335);
+  }
+  .lien-row input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    font-size: 0.88rem;
+    color: #374151;
+    outline: none;
+  }
+  .lien-row input::placeholder { color: #9ca3af; }
+
+  /* Profils */
+  .profils-list { display: flex; flex-direction: column; gap: 14px; }
+  .profil-card {
+    border: 1.5px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 16px;
+    background: #fafafa;
+    position: relative;
+  }
+  .profil-card .profil-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .profil-num {
+    background: #1a3a5c;
+    color: #f8c94b;
+    border-radius: 50%;
+    width: 28px; height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8rem; font-weight: 800;
+    flex-shrink: 0;
+  }
+  .profil-title { font-weight: 700; font-size: 0.9rem; color: #1a3a5c; }
+  .btn-remove-profil {
+    position: absolute;
+    top: 12px; right: 12px;
+    background: #fee2e2;
+    color: #dc2626;
+    border: none;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 0.75rem;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .btn-remove-profil:hover { background: #fecaca; }
+  .profil-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .btn-add-profil {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px;
+    border: 2px dashed #1a3a5c;
+    border-radius: 10px;
+    background: transparent;
+    color: #1a3a5c;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    width: 100%;
+    transition: all 0.2s;
+  }
+  .btn-add-profil:hover { background: #f0f4ff; }
+
+  /* Submit */
+  .submit-section { text-align: center; padding: 10px 0 30px; }
+  .btn-submit {
+    background: linear-gradient(135deg, #f8c94b, #e6a817);
+    color: #0f1c2e;
+    border: none;
+    padding: 16px 48px;
+    border-radius: 50px;
+    font-size: 1.05rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(248,201,75,0.4);
+    transition: all 0.2s;
+  }
+  .btn-submit:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(248,201,75,0.5); }
+  .btn-submit:disabled { opacity: 0.6; cursor: default; transform: none; }
+  .error-msg {
+    color: #dc2626;
+    font-size: 0.85rem;
+    margin-top: 10px;
+  }
+  .spinner { display: none; }
+  .uploading-text { font-size: 0.8rem; color: #6b7280; margin-top: 6px; }
+
+  @media (max-width: 520px) {
+    .profil-grid { grid-template-columns: 1fr; }
+    .reseaux-grid { grid-template-columns: repeat(2, 1fr); }
+    .templates-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="page-wrapper">
+
+  <!-- Header -->
+  <div class="hv-header">
+    <div class="logo-title"><span style="color:#fff">Hello</span><span style="color:#f8c94b">Pass</span></div>
+    <div class="logo-sub">Votre carte de visite digitale professionnelle</div>
+    <div class="welcome-msg">
+      Bonjour <strong>{{ tok.prenom_contact }} {{ tok.nom_contact }}</strong> 👋<br>
+      Complétez ce formulaire pour créer votre carte digitale.
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-bar">
+    <div class="step-dot active" id="dot1">1</div>
+    <div class="step-line"></div>
+    <div class="step-dot" id="dot2">2</div>
+    <div class="step-line"></div>
+    <div class="step-dot" id="dot3">3</div>
+    <div class="step-line"></div>
+    <div class="step-dot" id="dot4">4</div>
+  </div>
+
+  <!-- SECTION 1 : Template -->
+  <div class="card">
+    <div class="section-title">
+      <span class="step-badge">1</span>
+      Choisissez votre template
+    </div>
+    <div class="templates-grid">
+      {% for key, s in secteurs.items() %}
+      <label class="template-card {% if tok.secteur == key %}selected{% endif %}"
+             style="--tc: {{ s.couleur }}"
+             onclick="selectTemplate(this, '{{ key }}')">
+        <input type="radio" name="template" value="{{ key }}"
+               {% if tok.secteur == key %}checked{% endif %}>
+        <div class="check-mark">✓</div>
+        <div class="template-emoji">{{ s.emoji }}</div>
+        <div class="template-label">{{ s.label }}</div>
+        <div class="template-btns">
+          {% for b in s.boutons %}
+          <div class="template-btn" style="background:{{ s.couleur }}">{{ b }}</div>
+          {% endfor %}
+        </div>
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- SECTION 2 : Entreprise -->
+  <div class="card">
+    <div class="section-title">
+      <span class="step-badge">2</span>
+      Votre entreprise
+    </div>
+    <div class="form-group">
+      <label>Nom de l'entreprise *</label>
+      <input type="text" id="nom_societe" placeholder="Ex: Atalia Immobilier" maxlength="80" oninput="updateDots()">
+    </div>
+    <div class="form-group">
+      <label>Adresse</label>
+      <input type="text" id="adresse" placeholder="Ex: Rue de la Paix 12" maxlength="120">
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 2fr;gap:12px;margin-bottom:18px;">
+      <div class="form-group" style="margin:0">
+        <label>Code postal</label>
+        <input type="text" id="code_postal" placeholder="Ex: 1000" maxlength="10">
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>Localité</label>
+        <input type="text" id="localite" placeholder="Ex: Bruxelles" maxlength="80">
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px;">
+      <div class="form-group" style="margin:0">
+        <label>Téléphone de l'entreprise</label>
+        <input type="text" id="tel_agence" placeholder="Ex: +32 2 123 45 67" maxlength="30">
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>Téléphone 2 (GSM, etc.)</label>
+        <input type="text" id="tel_agence_2" placeholder="Ex: +32 470 12 34 56" maxlength="30">
+      </div>
+    </div>
+    <div class="form-group" id="ipi-group" style="display:none">
+      <label>N° IPI (Institut Professionnel des Agents Immobiliers)</label>
+      <input type="text" id="num_ipi" placeholder="Ex: 123456" maxlength="20">
+    </div>
+    <div class="form-group">
+      <label>Logo de l'entreprise</label>
+      <div class="upload-zone" id="zone-logo" onclick="document.getElementById('file-logo').click()">
+        <input type="file" id="file-logo" accept="image/*" onchange="handleUpload(this,'logo','zone-logo','preview-logo','path-logo')">
+        <div class="upload-icon">🖼️</div>
+        <div class="upload-text">Cliquez pour uploader votre logo<br><small>JPG, PNG, WEBP — max 5 Mo</small></div>
+        <img id="preview-logo" class="upload-preview" src="" alt="">
+        <div class="uploading-text" id="upl-logo"></div>
+      </div>
+      <input type="hidden" id="path-logo" value="">
+    </div>
+  </div>
+
+  <!-- SECTION 3 : Réseaux sociaux & liens -->
+  <div class="card">
+    <div class="section-title">
+      <span class="step-badge">3</span>
+      Vos réseaux sociaux &amp; liens
+    </div>
+    <p style="font-size:0.85rem;color:#6b7280;margin-bottom:16px;">
+      Renseignez les liens à afficher sur votre carte. Laissez vide ce qui ne vous concerne pas.
+    </p>
+    <div class="liens-container">
+      <div class="lien-row">
+        <div class="lien-badge" style="background:#E1306C">IN</div>
+        <input type="url" id="lien-instagram" placeholder="https://www.instagram.com/monentreprise">
+      </div>
+      <div class="lien-row">
+        <div class="lien-badge" style="background:#1877F2">FB</div>
+        <input type="url" id="lien-facebook" placeholder="https://www.facebook.com/monentreprise">
+      </div>
+      <div class="lien-row">
+        <div class="lien-badge" style="background:#0A66C2">LI</div>
+        <input type="url" id="lien-linkedin" placeholder="https://www.linkedin.com/company/monentreprise">
+      </div>
+      <div class="lien-row">
+        <div class="lien-badge" style="background:#FF0000">YT</div>
+        <input type="url" id="lien-youtube" placeholder="https://www.youtube.com/@monentreprise">
+      </div>
+      <div class="lien-row">
+        <div class="lien-badge" style="background:#010101">TK</div>
+        <input type="url" id="lien-tiktok" placeholder="https://www.tiktok.com/@monentreprise">
+      </div>
+      <div class="lien-row">
+        <div class="lien-badge google-badge">G</div>
+        <input type="url" id="lien-google" placeholder="Google My Business (nous le cherchons pour vous si vide)">
+      </div>
+      <div class="lien-row">
+        <div class="lien-badge" style="background:#6366F1">🌐</div>
+        <input type="url" id="lien-externe" placeholder="Votre site web (https://www.monsite.be)">
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 4 : Profils -->
+  <div class="card">
+    <div class="section-title">
+      <span class="step-badge">4</span>
+      Profils de votre équipe
+    </div>
+    <p style="font-size:0.85rem;color:#6b7280;margin-bottom:16px;">
+      Ajoutez une carte par personne. Chaque profil reçoit sa propre carte avec son nom et sa photo.
+    </p>
+    <div class="profils-list" id="profils-list">
+      <!-- Profil 1 par défaut inséré par JS -->
+    </div>
+    <button class="btn-add-profil" onclick="addProfil()" id="btn-add" style="margin-top:14px">
+      ＋ Ajouter un profil
+    </button>
+  </div>
+
+  <!-- Submit -->
+  <div class="submit-section">
+    <div class="error-msg" id="error-msg"></div>
+    <button class="btn-submit" id="btn-submit" onclick="submitForm()">
+      ✅ Envoyer mes informations
+    </button>
+    <div style="font-size:0.78rem;color:#a8c8e8;margin-top:12px;">
+      Notre équipe prendra en charge la création de votre carte dans les 48h ouvrables.
+    </div>
+  </div>
+
+</div><!-- end page-wrapper -->
+
+<script>
+const TOKEN = "{{ tok.token }}";
+
+let selectedTemplate = "{{ tok.secteur or '' }}";
+let profilCount = 0;
+let profilPhotoPaths = {};
+let profilRectoPaths = {};
+let profilVersoPaths = {};
+
+// ── Template ──
+function selectTemplate(el, key) {
+  document.querySelectorAll('.template-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedTemplate = key;
+  const showIpi = key === 'immobilier';
+  document.getElementById('ipi-group').style.display = showIpi ? 'block' : 'none';
+  document.querySelectorAll('.ipi-profil-field').forEach(el => el.style.display = showIpi ? 'block' : 'none');
+  updateDots();
+}
+
+// ── Liens réseaux ──
+function collectLiens() {
+  const keys = ['instagram','facebook','linkedin','youtube','tiktok','google','externe'];
+  const liens = {};
+  keys.forEach(k => {
+    const v = (document.getElementById('lien-' + k)?.value || '').trim();
+    if (v) liens[k] = v;
+  });
+  return liens;
+}
+
+// ── Upload images ──
+async function handleUpload(input, type, zoneId, previewId, pathId) {
+  const file = input.files[0];
+  if (!file) return;
+  const zone = document.getElementById(zoneId);
+  const preview = document.getElementById(previewId);
+  const upl = document.getElementById('upl-' + (pathId === 'path-logo' ? 'logo' : pathId));
+
+  const MAX = 5 * 1024 * 1024;
+  if (file.size > MAX) { alert("Fichier trop grand (max 5 Mo)."); return; }
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('type', type);
+
+  if (upl) upl.textContent = 'Upload en cours…';
+
+  try {
+    const res = await fetch(`/onboarding/${TOKEN}/upload`, {method:'POST', body: formData});
+    const data = await res.json();
+    if (data.ok) {
+      document.getElementById(pathId).value = data.path;
+      preview.src = data.path;
+      preview.style.display = 'block';
+      zone.classList.add('has-file');
+      if (upl) upl.textContent = '✅ Image uploadée';
+    } else {
+      if (upl) upl.textContent = '❌ ' + data.msg;
+    }
+  } catch(err) {
+    if (upl) upl.textContent = '❌ Erreur upload';
+  }
+}
+
+async function handleProfilUpload(input, profilIdx) {
+  const file = input.files[0];
+  if (!file) return;
+  const MAX = 5 * 1024 * 1024;
+  if (file.size > MAX) { alert("Fichier trop grand (max 5 Mo)."); return; }
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('type', `profil_${profilIdx}`);
+
+  const statusEl = document.getElementById(`upl-profil-${profilIdx}`);
+  if (statusEl) statusEl.textContent = 'Upload en cours…';
+
+  try {
+    const res = await fetch(`/onboarding/${TOKEN}/upload`, {method:'POST', body: formData});
+    const data = await res.json();
+    if (data.ok) {
+      profilPhotoPaths[profilIdx] = data.path;
+      const preview = document.getElementById(`preview-profil-${profilIdx}`);
+      if (preview) { preview.src = data.path; preview.style.display='block'; }
+      const zone = document.getElementById(`zone-profil-${profilIdx}`);
+      if (zone) zone.classList.add('has-file');
+      if (statusEl) statusEl.textContent = '✅ Photo uploadée';
+    } else {
+      if (statusEl) statusEl.textContent = '❌ ' + data.msg;
+    }
+  } catch(err) {
+    if (statusEl) statusEl.textContent = '❌ Erreur upload';
+  }
+}
+
+async function handleProfilCardUpload(input, profilIdx, side) {
+  const file = input.files[0];
+  if (!file) return;
+  const MAX = 5 * 1024 * 1024;
+  if (file.size > MAX) { alert("Fichier trop grand (max 5 Mo)."); return; }
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('type', `carte_${side}_${profilIdx}`);
+
+  const statusEl = document.getElementById(`upl-${side}-${profilIdx}`);
+  if (statusEl) statusEl.textContent = 'Upload en cours…';
+
+  try {
+    const res = await fetch(`/onboarding/${TOKEN}/upload`, {method:'POST', body: formData});
+    const data = await res.json();
+    if (data.ok) {
+      if (side === 'recto') profilRectoPaths[profilIdx] = data.path;
+      else profilVersoPaths[profilIdx] = data.path;
+      const preview = document.getElementById(`preview-${side}-${profilIdx}`);
+      if (preview) { preview.src = data.path; preview.style.display='block'; }
+      const zone = document.getElementById(`zone-${side}-${profilIdx}`);
+      if (zone) zone.classList.add('has-file');
+      if (statusEl) statusEl.textContent = '✅ Image uploadée';
+    } else {
+      if (statusEl) statusEl.textContent = '❌ ' + data.msg;
+    }
+  } catch(err) {
+    if (statusEl) statusEl.textContent = '❌ Erreur upload';
+  }
+}
+
+// ── Profils ──
+function addProfil() {
+  profilCount++;
+  const idx = profilCount;
+  const list = document.getElementById('profils-list');
+  const div = document.createElement('div');
+  div.className = 'profil-card';
+  div.id = `profil-${idx}`;
+  div.innerHTML = `
+    <div class="profil-header">
+      <div class="profil-num">${idx}</div>
+      <div class="profil-title">Profil ${idx}</div>
+    </div>
+    ${idx > 1 ? `<button class="btn-remove-profil" onclick="removeProfil(${idx})">✕ Supprimer</button>` : ''}
+    <div class="profil-grid">
+      <div class="form-group" style="margin:0">
+        <label>Prénom *</label>
+        <input type="text" id="prenom-${idx}" placeholder="Ex: Sophie">
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>Nom *</label>
+        <input type="text" id="nom-${idx}" placeholder="Ex: Marchand">
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>Titre / Métier *</label>
+        <input type="text" id="titre-${idx}" placeholder="Ex: Agent Immobilier">
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>Photo de profil</label>
+        <div class="upload-zone" id="zone-profil-${idx}"
+             onclick="document.getElementById('file-profil-${idx}').click()"
+             style="padding:12px">
+          <input type="file" id="file-profil-${idx}" accept="image/*"
+                 onchange="handleProfilUpload(this, ${idx})">
+          <div style="font-size:1.2rem">📷</div>
+          <div class="upload-text" style="font-size:0.75rem">Cliquer pour uploader</div>
+          <img id="preview-profil-${idx}" class="upload-preview" src="" alt="" style="max-height:60px">
+          <div class="uploading-text" id="upl-profil-${idx}"></div>
+        </div>
+      </div>
+    </div>
+    <div class="profil-grid">
+      <div class="form-group" style="margin:0">
+        <label>Téléphone personnel</label>
+        <input type="text" id="tel-${idx}" placeholder="Ex: +32 470 12 34 56">
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>Email personnel</label>
+        <input type="email" id="email-${idx}" placeholder="Ex: sophie@agence.be">
+      </div>
+      <div class="form-group ipi-profil-field" style="margin:0;grid-column:1/-1;display:${selectedTemplate==='immobilier'?'block':'none'}">
+        <label>N° IPI</label>
+        <input type="text" id="ipi-${idx}" placeholder="Ex: 123456">
+      </div>
+    </div>
+    <div style="margin-top:12px;padding-top:12px;border-top:1px dashed #e5e7eb;">
+      <div style="font-size:0.82rem;font-weight:700;color:#6b7280;margin-bottom:8px;letter-spacing:0.02em;">
+        🪪 Carte de visite physique <span style="font-weight:400;">(optionnel — aide à reproduire le design)</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div>
+          <div style="font-size:0.75rem;font-weight:600;color:#9ca3af;margin-bottom:5px;text-transform:uppercase;letter-spacing:0.05em;">Recto</div>
+          <div class="upload-zone" id="zone-recto-${idx}"
+               onclick="document.getElementById('file-recto-${idx}').click()"
+               style="padding:10px">
+            <input type="file" id="file-recto-${idx}" accept="image/*"
+                   onchange="handleProfilCardUpload(this, ${idx}, 'recto')">
+            <div style="font-size:1.1rem">📄</div>
+            <div class="upload-text" style="font-size:0.72rem">Face avant</div>
+            <img id="preview-recto-${idx}" class="upload-preview" src="" alt="" style="max-height:55px">
+            <div class="uploading-text" id="upl-recto-${idx}"></div>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:0.75rem;font-weight:600;color:#9ca3af;margin-bottom:5px;text-transform:uppercase;letter-spacing:0.05em;">Verso</div>
+          <div class="upload-zone" id="zone-verso-${idx}"
+               onclick="document.getElementById('file-verso-${idx}').click()"
+               style="padding:10px">
+            <input type="file" id="file-verso-${idx}" accept="image/*"
+                   onchange="handleProfilCardUpload(this, ${idx}, 'verso')">
+            <div style="font-size:1.1rem">🔄</div>
+            <div class="upload-text" style="font-size:0.72rem">Face arrière</div>
+            <img id="preview-verso-${idx}" class="upload-preview" src="" alt="" style="max-height:55px">
+            <div class="uploading-text" id="upl-verso-${idx}"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  list.appendChild(div);
+  updateDots();
+}
+
+function removeProfil(idx) {
+  const el = document.getElementById(`profil-${idx}`);
+  if (el) el.remove();
+  delete profilPhotoPaths[idx];
+  delete profilRectoPaths[idx];
+  delete profilVersoPaths[idx];
+  updateDots();
+}
+
+function getProfilIds() {
+  return [...document.querySelectorAll('.profil-card')].map(el => parseInt(el.id.split('-')[1]));
+}
+
+// ── Progression dots ──
+function updateDots() {
+  const d1 = document.getElementById('dot1');
+  const d2 = document.getElementById('dot2');
+  const d3 = document.getElementById('dot3');
+  const d4 = document.getElementById('dot4');
+  if (selectedTemplate) d1.className = 'step-dot done';
+  if (document.getElementById('nom_societe').value.trim()) d2.className = 'step-dot done';
+  if (Object.keys(collectLiens()).length > 0) d3.className = 'step-dot done';
+  if (getProfilIds().length > 0) d4.className = 'step-dot done';
+}
+
+// ── Submit ──
+async function submitForm() {
+  const errEl = document.getElementById('error-msg');
+  errEl.textContent = '';
+
+  if (!selectedTemplate) { errEl.textContent = "Veuillez choisir un template."; return; }
+
+  const nom_societe = document.getElementById('nom_societe').value.trim();
+  if (!nom_societe) { errEl.textContent = "Le nom de l'entreprise est obligatoire."; return; }
+
+  const profilIds = getProfilIds();
+  if (profilIds.length === 0) { errEl.textContent = "Ajoutez au moins un profil."; return; }
+
+  // Valider profils
+  for (const idx of profilIds) {
+    const p = document.getElementById(`prenom-${idx}`)?.value.trim();
+    const n = document.getElementById(`nom-${idx}`)?.value.trim();
+    const t = document.getElementById(`titre-${idx}`)?.value.trim();
+    if (!p || !n || !t) {
+      errEl.textContent = `Le profil ${idx} doit avoir prénom, nom et titre.`;
+      return;
+    }
+  }
+
+  // Construire liens
+  const liens = collectLiens();
+
+  // Construire profils
+  const profils = profilIds.map(idx => ({
+    prenom:           document.getElementById(`prenom-${idx}`).value.trim(),
+    nom:              document.getElementById(`nom-${idx}`).value.trim(),
+    titre:            document.getElementById(`titre-${idx}`).value.trim(),
+    tel:              document.getElementById(`tel-${idx}`)?.value.trim() || '',
+    email:            document.getElementById(`email-${idx}`)?.value.trim() || '',
+    num_ipi:          document.getElementById(`ipi-${idx}`)?.value.trim() || '',
+    photo_path:       profilPhotoPaths[idx] || '',
+    carte_recto_path: profilRectoPaths[idx] || '',
+    carte_verso_path: profilVersoPaths[idx] || '',
+  }));
+
+  const payload = {
+    template_choisi: selectedTemplate,
+    nom_societe,
+    tel_agence:   document.getElementById('tel_agence').value.trim(),
+    tel_agence_2: document.getElementById('tel_agence_2').value.trim(),
+    adresse:     document.getElementById('adresse').value.trim(),
+    code_postal: document.getElementById('code_postal').value.trim(),
+    localite:    document.getElementById('localite').value.trim(),
+    num_ipi:     document.getElementById('num_ipi')?.value.trim() || '',
+    logo_path:   document.getElementById('path-logo').value,
+    liens,
+    profils,
+  };
+
+  const btn = document.getElementById('btn-submit');
+  btn.disabled = true;
+  btn.textContent = '⏳ Envoi en cours…';
+
+  try {
+    const res = await fetch(`/onboarding/${TOKEN}`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      window.location.href = `/onboarding/${TOKEN}/merci`;
+    } else {
+      errEl.textContent = data.msg || 'Erreur lors de l\'envoi.';
+      btn.disabled = false;
+      btn.textContent = '✅ Envoyer mes informations';
+    }
+  } catch(err) {
+    errEl.textContent = 'Erreur réseau. Veuillez réessayer.';
+    btn.disabled = false;
+    btn.textContent = '✅ Envoyer mes informations';
+  }
+}
+
+// Init
+if (selectedTemplate === 'immobilier') {
+  document.getElementById('ipi-group').style.display = 'block';
+}
+addProfil();
+</script>
+</body>
+</html>

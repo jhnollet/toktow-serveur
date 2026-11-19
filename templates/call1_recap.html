@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Récap Call1 — TOKTOW{% endblock %}
+{% block body_class %}body-call1{% endblock %}
+{% block header_class %}header-call1{% endblock %}
+{% block screen_name %}CALL 1 — Récapitulatif{% endblock %}
+
+{% block content %}
+<div class="recap-container">
+    <h1 class="page-title">
+        {% if agent.role in ('superviseur','admin') %}Récapitulatif équipe{% else %}Mon récapitulatif{% endif %}
+    </h1>
+
+    {% if agent.role in ('superviseur', 'admin') %}
+    <div style="margin-bottom:20px;display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="/gestion#campagnes" style="display:inline-block;padding:10px 24px;font-size:15px;font-weight:700;text-decoration:none;border-radius:8px;background:#2C2C2A;color:#fff;">
+            📋 Campagnes
+        </a>
+        <a href="/superviseur/listing" style="display:inline-block;padding:10px 24px;font-size:15px;font-weight:700;text-decoration:none;border-radius:8px;background:#185FA5;color:#fff;">
+            📨 Listing Prospects
+        </a>
+    </div>
+    {% endif %}
+
+    {% macro stat_card(title, value, sub='', color='') %}
+    <div class="stat-card {% if color %}stat-{{ color }}{% endif %}">
+        <div class="stat-val">{{ value }}</div>
+        <div class="stat-title">{{ title }}</div>
+        {% if sub %}<div class="stat-sub">{{ sub }}</div>{% endif %}
+    </div>
+    {% endmacro %}
+
+    {% macro agent_recap(s) %}
+    <div class="agent-recap-section">
+        <h2 class="section-h2">{{ s.agent.prenom }} {{ s.agent.nom }}</h2>
+
+        <div class="stats-grid">
+            <div class="stats-block">
+                <h3>Gestion des fiches</h3>
+                <div class="stat-row"><span>Fiches reçues</span><span class="sv">{{ s.recues }}</span></div>
+                <div class="stat-row"><span>Fiches traitées</span><span class="sv">{{ s.traitees }}</span></div>
+                <div class="stat-row"><span>Refus</span><span class="sv refus">{{ s.refus }}</span></div>
+                <div class="stat-row"><span>RDV</span><span class="sv rdv">{{ s.rdv }}</span></div>
+                <div class="stat-row"><span>Bons de commande</span><span class="sv bc">{{ s.bc }}</span></div>
+                <div class="stat-row"><span>% Refus / qualifs</span><span class="sv">{{ s.pct_refus_bc }}%</span></div>
+            </div>
+
+            <div class="stats-block">
+                <h3>Finances</h3>
+                <div class="stat-row big"><span>Chiffre d'affaires</span><span class="sv ca">{{ "%.2f"|format(s.ca) }} €</span></div>
+                <div class="stat-row"><span>Nb de profils vendus</span><span class="sv">{{ s.nb_profils }}</span></div>
+                <div class="stat-row"><span>Montant moyen / profil</span><span class="sv">{{ "%.2f"|format(s.moy_par_profil) }} €</span></div>
+                <div class="stat-row"><span>Total promos distribuées</span><span class="sv">{{ "%.2f"|format(s.total_promo) }} €</span></div>
+                <div class="stat-row"><span>Promo moyen / vente</span><span class="sv">{{ "%.2f"|format(s.promo_par_vente) }} €</span></div>
+            </div>
+
+            <div class="stats-block">
+                <h3>Commission</h3>
+                <div class="stat-row"><span>Tarif</span><span class="sv">10 € / RDV</span></div>
+                <div class="stat-row"><span>RDV pris</span><span class="sv rdv">{{ s.rdv }}</span></div>
+                <div class="stat-row big commission-row"><span>Commission</span><span class="sv commission">{{ s.commission }} €</span></div>
+            </div>
+        </div>
+    </div>
+    {% endmacro %}
+
+    {% if agent_stats %}
+        {% for s in agent_stats %}
+            {{ agent_recap(s) }}
+        {% endfor %}
+    {% else %}
+        {{ agent_recap(my_stats) }}
+    {% endif %}
+
+    {% if agent.role in ('superviseur', 'admin') %}
+    <div class="agent-recap-section" style="margin-top:24px;">
+        <h2 class="section-h2">➕ Créer un agent Call1</h2>
+        {% if creer_ok %}
+        <div style="background:#e8f5e9;color:#1D9E75;padding:10px 14px;border-radius:8px;margin-bottom:12px;font-weight:700;">
+            ✓ Agent créé avec succès.
+        </div>
+        {% endif %}
+        {% if creer_err %}
+        <div style="background:#fdecea;color:#D85A30;padding:10px 14px;border-radius:8px;margin-bottom:12px;font-weight:700;">
+            ✗ {{ creer_err }}
+        </div>
+        {% endif %}
+        <form method="post" action="/superviseur/creer-agent"
+              style="display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:600px;">
+            <div>
+                <label style="font-size:12px;font-weight:700;color:#555;display:block;margin-bottom:3px;">Nom</label>
+                <input type="text" name="nom" required
+                       style="width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #ccc;border-radius:6px;font-size:13px;">
+            </div>
+            <div>
+                <label style="font-size:12px;font-weight:700;color:#555;display:block;margin-bottom:3px;">Prénom</label>
+                <input type="text" name="prenom" required
+                       style="width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #ccc;border-radius:6px;font-size:13px;">
+            </div>
+            <div>
+                <label style="font-size:12px;font-weight:700;color:#555;display:block;margin-bottom:3px;">Email</label>
+                <input type="email" name="email" required
+                       style="width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #ccc;border-radius:6px;font-size:13px;">
+            </div>
+            <div>
+                <label style="font-size:12px;font-weight:700;color:#555;display:block;margin-bottom:3px;">Mot de passe</label>
+                <input type="password" name="mot_de_passe" required
+                       style="width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #ccc;border-radius:6px;font-size:13px;">
+            </div>
+            <div>
+                <label style="font-size:12px;font-weight:700;color:#555;display:block;margin-bottom:3px;">Langue</label>
+                <select name="langue"
+                        style="width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #ccc;border-radius:6px;font-size:13px;">
+                    <option value="fr">Français</option>
+                    <option value="es">Español</option>
+                </select>
+            </div>
+            <div style="display:flex;align-items:flex-end;">
+                <button type="submit"
+                        style="width:100%;padding:8px 14px;background:#0F6E56;color:#fff;border:none;
+                               border-radius:7px;font-size:13px;font-weight:700;cursor:pointer;">
+                    ➕ Créer l'agent
+                </button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+
+    <div class="recap-nav">
+        <a href="/call1/prod" class="btn-primary">← Retour à la production</a>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% block title %}Récap John{% endblock %}
+{% block body_class %}body-admin{% endblock %}
+{% block header_class %}header-admin{% endblock %}
+{% block screen_name %}Dashboard Admin{% endblock %}
+
+{% block content %}
+<div class="recap-container">
+    <h1 class="page-title">Dashboard — HelloVecard Belgium</h1>
+
+    <!-- Navigation sections -->
+    <div class="section-tabs">
+        <a href="/recap-john?section=call1" class="tab {% if section=='call1' %}active{% endif %}">Call1</a>
+        <a href="/recap-john?section=call2" class="tab {% if section=='call2' %}active{% endif %}">Call2</a>
+        <a href="/recap-john?section=call3" class="tab {% if section=='call3' %}active{% endif %}">Call3</a>
+        <a href="/recap-john?section=stock" class="tab {% if section=='stock' %}active{% endif %}">Stock</a>
+        <a href="/recap-john?section=commissions" class="tab {% if section=='commissions' %}active{% endif %}">Commissions</a>
+    </div>
+
+    <!-- ===== CALL1 ===== -->
+    {% if section == 'call1' %}
+    <div class="section-content">
+        {% for eq_data in equipes_data %}
+        <div class="equipe-block">
+            <h2 class="equipe-title">{{ eq_data.equipe.nom }}
+                {% if eq_data.equipe.responsable %}
+                <span class="equipe-resp">— {{ eq_data.equipe.responsable }}</span>
+                {% endif %}
+            </h2>
+
+            {% if eq_data.agents %}
+            <div class="table-scroll">
+                <table class="data-table production-table">
+                    <thead>
+                        <tr>
+                            <th>Agent</th>
+                            <th>Fiches reçues</th>
+                            <th>RDV</th>
+                            <th>BC</th>
+                            <th>% Refus</th>
+                            <th>CA généré</th>
+                            <th>Profils vendus</th>
+                            <th>Recette moy/profil</th>
+                            <th>Code promo total</th>
+                            <th>% Refus/BC</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in eq_data.agents %}
+                        <tr>
+                            <td class="agent-cell">{{ s.agent.prenom }} {{ s.agent.nom }}</td>
+                            <td>{{ s.recues }}</td>
+                            <td class="rdv-cell">{{ s.rdv }}</td>
+                            <td class="bc-cell">{{ s.bc }}</td>
+                            <td>{{ s.pct_refus_bc }}%</td>
+                            <td class="ca-cell">{{ "%.2f"|format(s.ca) }} €</td>
+                            <td>{{ s.nb_profils }}</td>
+                            <td>{{ "%.2f"|format(s.moy_par_profil) }} €</td>
+                            <td>{{ "%.2f"|format(s.total_promo) }} €</td>
+                            <td>{{ s.pct_refus_bc }}%</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="totaux-row">
+                            <td><strong>Total {{ eq_data.equipe.nom }}</strong></td>
+                            <td>{{ eq_data.totaux.recues }}</td>
+                            <td>{{ eq_data.totaux.rdv }}</td>
+                            <td>{{ eq_data.totaux.bc }}</td>
+                            <td>—</td>
+                            <td>{{ "%.2f"|format(eq_data.totaux.ca) }} €</td>
+                            <td>{{ eq_data.totaux.nb_profils }}</td>
+                            <td>—</td>
+                            <td>{{ "%.2f"|format(eq_data.totaux.total_promo) }} €</td>
+                            <td>—</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            {% else %}
+            <p class="muted">Aucun agent dans cette équipe.</p>
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <p>Aucune équipe configurée. <a href="/gestion">Créer une équipe</a></p>
+        </div>
+        {% endfor %}
+
+        {% if equipes_data %}
+        <div class="global-totaux">
+            <h3>Total global</h3>
+            <div class="stats-top-row">
+                <div class="stat-card">
+                    <div class="stat-val">{{ global_totaux.recues }}</div>
+                    <div class="stat-title">Fiches distribuées</div>
+                </div>
+                <div class="stat-card stat-orange">
+                    <div class="stat-val">{{ global_totaux.rdv }}</div>
+                    <div class="stat-title">RDV en cours</div>
+                </div>
+                <div class="stat-card stat-green">
+                    <div class="stat-val">{{ global_totaux.bc }}</div>
+                    <div class="stat-title">Bons de commande</div>
+                </div>
+                <div class="stat-card stat-blue">
+                    <div class="stat-val">{{ "%.2f"|format(global_totaux.ca) }} €</div>
+                    <div class="stat-title">CA global</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-val">{{ global_totaux.nb_profils }}</div>
+                    <div class="stat-title">Profils vendus</div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- ===== CALL2 ===== -->
+    {% elif section == 'call2' %}
+    <div class="section-content">
+        <div class="quick-links">
+            <a href="/call2/prod" class="btn-primary">→ Aller à Prod Call2</a>
+            <a href="/call2/recap" class="btn-secondary">→ Récap paiements</a>
+        </div>
+    </div>
+
+    <!-- ===== CALL3 ===== -->
+    {% elif section == 'call3' %}
+    <div class="section-content">
+        <div class="quick-links">
+            <a href="/call3/prod" class="btn-primary">→ Aller à Prod Call3</a>
+            <a href="/call3/recap" class="btn-secondary">→ Récap onboarding</a>
+        </div>
+    </div>
+
+    <!-- ===== STOCK ===== -->
+    {% elif section == 'stock' %}
+    <div class="section-content">
+        <div class="stats-top-row">
+            <div class="stat-card">
+                <div class="stat-val">{{ stock_stats.total }}</div>
+                <div class="stat-title">Total prospects</div>
+            </div>
+            <div class="stat-card stat-orange">
+                <div class="stat-val">{{ stock_stats.non_ok }}</div>
+                <div class="stat-title">Email non envoyé</div>
+            </div>
+            <div class="stat-card stat-green">
+                <div class="stat-val">{{ stock_stats.ok }}</div>
+                <div class="stat-title">Email envoyé (file Call1)</div>
+            </div>
+        </div>
+        <div class="quick-links">
+            <a href="/stock" class="btn-primary">→ Gérer le stock</a>
+        </div>
+    </div>
+
+    <!-- ===== COMMISSIONS ===== -->
+    {% elif section == 'commissions' %}
+    <div class="section-content">
+        <h2>Commissions agents</h2>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Agent</th>
+                    <th>CA du mois</th>
+                    <th>Taux</th>
+                    <th>Commission</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in commissions %}
+                <tr>
+                    <td>{{ c.agent.prenom }} {{ c.agent.nom }}</td>
+                    <td>{{ "%.2f"|format(c.ca) }} €</td>
+                    <td>{{ (c.taux * 100)|int }}%</td>
+                    <td class="commission">{{ "%.2f"|format(c.commission) }} €</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="empty-cell">Aucun agent</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% if sup_commissions %}
+        <h2>Commissions superviseurs</h2>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Superviseur</th>
+                    <th>Commission calculée</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in sup_commissions %}
+                <tr>
+                    <td>{{ c.superviseur.prenom }} {{ c.superviseur.nom }}</td>
+                    <td class="commission">{{ "%.2f"|format(c.commission) }} €</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+
+        <h2>Préparation des dossiers démo</h2>
+        <form method="post" action="/dossiers/tarif" style="margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <label>Tarif par dossier prêt (€) :</label>
+            <input type="text" name="tarif" inputmode="decimal" value="{{ ('%.2f'|format(tarif_dossier)).replace('.', ',') }}" style="width:90px;padding:6px">
+            <button type="submit" style="padding:6px 14px">Enregistrer</button>
+        </form>
+        <table class="data-table">
+            <thead>
+                <tr><th>Personne</th><th>Aujourd'hui</th><th>Cette semaine</th><th>Ce mois</th><th>Total</th><th>Plats saisis</th><th>Montant du mois</th></tr>
+            </thead>
+            <tbody>
+                {% for p in preparation %}
+                <tr>
+                    <td>{{ p.agent.prenom }} {{ p.agent.nom }}</td>
+                    <td>{{ p.jour }}</td><td>{{ p.semaine }}</td><td>{{ p.mois }}</td><td>{{ p.total }}</td><td>{{ p.plats }}</td>
+                    <td class="commission">{{ "%.2f"|format(p.montant_mois) }} €</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="empty-cell">Aucune personne en préparation de dossiers</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

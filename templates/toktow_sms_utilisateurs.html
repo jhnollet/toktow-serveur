@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toktow SMS — Utilisateurs</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background: #0a3d2e; min-height: 100vh; padding: 24px 16px; }
+        .wrap { max-width: 560px; margin: 0 auto; }
+        h1 { color: #fff; font-size: 22px; font-weight: 600; margin-bottom: 4px; }
+        a.back { display: inline-block; margin-bottom: 14px; color: #9fd8c4; font-size: 13px; text-decoration: none; }
+        .card { background: #fff; border-radius: 14px; padding: 16px 18px; margin-bottom: 12px; }
+        .u-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #eee; }
+        .u-row:last-child { border-bottom: none; }
+        .u-name { font-weight: 600; font-size: 14px; }
+        .u-email { font-size: 12px; color: #777; }
+        .u-role { font-size: 11px; padding: 2px 8px; border-radius: 20px; background: #eef1f8; color: #555; margin-left: 6px; }
+        .u-role.manager { background: #1D9E75; color: #fff; }
+        .toggle-btn { font-size: 12px; border: none; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+        .toggle-btn.actif { background: #eef1f8; color: #666; }
+        .toggle-btn.inactif { background: #e94560; color: #fff; }
+        form.add { margin-top: 4px; }
+        label { display: block; font-size: 12px; color: #666; margin-bottom: 3px; margin-top: 10px; }
+        input, select { width: 100%; border: 1.5px solid #dbe6fb; border-radius: 8px; padding: 9px 11px; font-size: 14px; outline: none; font-family: inherit; }
+        button.submit { margin-top: 14px; width: 100%; background: #1D9E75; color: #fff; border: none; border-radius: 10px; padding: 11px; font-size: 14px; font-weight: 600; cursor: pointer; }
+        h2 { font-size: 14px; margin-bottom: 4px; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    {% include "_toktow_tabs.html" %}
+    <a class="back" href="{{ base }}/inbox">← Retour à la boîte de réception</a>
+    <h1>Utilisateurs Toktow SMS</h1>
+    <div class="card">
+        <h2>Équipe actuelle</h2>
+        {% for u in users %}
+        <div class="u-row">
+            <div>
+                <div class="u-name">
+                    <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:{% if u.online %}#1D9E75{% else %}#ccc{% endif %};margin-right:6px"></span>
+                    {{ u.prenom }} {{ u.nom }}
+                    <span class="u-role {% if u.role == 'sms_ludvine_manager' %}manager{% endif %}">
+                        {% if u.role == 'sms_ludvine_manager' %}manager{% else %}staff{% endif %}
+                    </span>
+                </div>
+                <div class="u-email">{{ u.email }} · {% if u.online %}en ligne{% else %}hors ligne{% endif %}</div>
+            </div>
+            <form method="post" action="{{ base }}/utilisateurs/{{ u.id }}/toggle">
+                <button class="toggle-btn {% if u.actif %}actif{% else %}inactif{% endif %}" type="submit">
+                    {% if u.actif %}Actif{% else %}Désactivé{% endif %}
+                </button>
+            </form>
+        </div>
+        {% endfor %}
+    </div>
+    {% if ajouter_payant_url %}
+    <div class="card">
+        <h2>User version</h2>
+        <p style="font-size:13px;color:rgba(255,255,255,0.6);margin-bottom:10px;">5€ ce mois-ci, puis 5€/mois par personne — paiement séparé, ne touche pas au solde SMS/voix.</p>
+        <a href="{{ ajouter_payant_url }}" target="_blank" rel="noopener" class="submit" style="display:block; text-align:center; text-decoration:none; background:#1D9E75; color:#fff; border-radius:10px; padding:11px; font-size:14px; font-weight:600;">Ajout User</a>
+    </div>
+    {% endif %}
+    <div class="card">
+        <h2>Ajouter un utilisateur</h2>
+        <form class="add" method="post" action="{{ base }}/utilisateurs/ajouter">
+            <label>Prénom</label>
+            <input type="text" name="prenom" required>
+            <label>Nom</label>
+            <input type="text" name="nom">
+            <label>Email (identifiant de connexion)</label>
+            <input type="email" name="email" required>
+            <label>Mot de passe</label>
+            <input type="text" name="password" required>
+            <label>Rôle</label>
+            <select name="role">
+                <option value="sms_ludvine">Staff (voit ses propres conversations)</option>
+                <option value="sms_ludvine_manager">Manager (voit tout)</option>
+            </select>
+            <button class="submit" type="submit">Créer le compte</button>
+        </form>
+    </div>
+</div>
+<script>
+(function(){
+  function ping(){ fetch('/api/heartbeat', {method:'POST', credentials:'same-origin'}).catch(function(){}); }
+  ping();
+  setInterval(ping, 120000);
+})();
+</script>
+</body>
+</html>

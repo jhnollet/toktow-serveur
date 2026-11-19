@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}Suivi RDV — TOKTOW{% endblock %}
+{% block screen_name %}SUIVI RDV{% endblock %}
+{% block header_class %}header-call2{% endblock %}
+{% block body_class %}body-call2{% endblock %}
+
+{% block nav %}
+{% if is_partenaire %}
+<a href="/partenaire/agenda"    class="nav-link {% if '/agenda'    in request.url.path %}active{% endif %}">📅 Réservation</a>
+<a href="/partenaire/mes-rdv"   class="nav-link {% if '/mes-rdv'   in request.url.path %}active{% endif %}">✅ Mes RDV</a>
+<a href="/partenaire/suivi-rdv" class="nav-link {% if '/suivi-rdv' in request.url.path %}active{% endif %}">📊 Suivi RDV</a>
+{% if agent.est_superviseur %}
+<a href="/partenaire/supervision" class="nav-link {% if '/supervision' in request.url.path %}active{% endif %}">🔍 Supervision</a>
+<a href="/partenaire/equipe"      class="nav-link {% if '/equipe'      in request.url.path %}active{% endif %}">👥 Mon équipe</a>
+<a href="/partenaire/facturation" class="nav-link {% if '/facturation' in request.url.path %}active{% endif %}">💶 Facturation</a>
+{% endif %}
+{% else %}
+<a href="/admin/centres"         class="nav-link {% if '/centres'          in request.url.path %}active{% endif %}">🏢 Centres</a>
+<a href="/admin/rdvs-partenaires" class="nav-link {% if '/rdvs-partenaires' in request.url.path %}active{% endif %}">📋 RDV</a>
+<a href="/partenaire/suivi-rdv"  class="nav-link {% if '/suivi-rdv'        in request.url.path %}active{% endif %}">📊 Suivi RDV</a>
+<a href="/admin/suivi-partenaires" class="nav-link {% if '/suivi-partenaires' in request.url.path %}active{% endif %}">💶 Paiements</a>
+{% if agent.role == 'superviseur' %}
+<a href="/partenaire/agenda" class="nav-link">📅 Agenda</a>
+{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block extra_head %}
+<style>
+.suivi-page { padding: 16px; }
+.suivi-header { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+.suivi-header h2 { margin: 0; font-size: 1.2rem; color: #1a5c38; }
+.filtre-call { display: flex; align-items: center; gap: 8px; }
+.filtre-call select { padding: 6px 10px; border-radius: 6px; border: 1px solid #ccc; font-size: .9rem; }
+.suivi-table-wrap { overflow-x: auto; }
+table.suivi-tbl { width: 100%; border-collapse: collapse; font-size: .82rem; min-width: 1100px; }
+table.suivi-tbl th { background: #1a5c38; color: #fff; padding: 8px 6px; text-align: left; white-space: nowrap; position: sticky; top: 0; z-index: 2; }
+table.suivi-tbl td { padding: 6px; border-bottom: 1px solid #e0e0e0; vertical-align: middle; }
+table.suivi-tbl tr:hover td { background: #f0fff4; }
+table.suivi-tbl tr.rap-row td { background: #fff8e1; }
+table.suivi-tbl tr.refus-row td { background: #ffeef0; }
+table.suivi-tbl tr.rep-row td { background: #f0fff4; }
+.th-info { background: #1a5c38 !important; }
+.th-suivi { background: #0d3d26 !important; }
+.cell-edit { width: 100%; border: none; background: transparent; font-size: .82rem; padding: 2px 4px; border-radius: 4px; box-sizing: border-box; }
+.cell-edit:focus { outline: 1px solid #1a5c38; background: #fff; }
+select.cell-edit { cursor: pointer; }
+.badge-rep   { background:#d4edda; color:#155724; padding:2px 8px; border-radius:10px; font-weight:700; font-size:.78rem; }
+.badge-rap   { background:#fff3cd; color:#856404; padding:2px 8px; border-radius:10px; font-weight:700; font-size:.78rem; }
+.badge-refus { background:#f8d7da; color:#721c24; padding:2px 8px; border-radius:10px; font-weight:700; font-size:.78rem; }
+.badge-vide  { color:#aaa; font-size:.78rem; }
+.saved-flash { color: #1a5c38; font-size: .7rem; margin-left: 4px; opacity: 0; transition: opacity .4s; }
+.saved-flash.show { opacity: 1; }
+.count-info { color: #666; font-size: .85rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="suivi-page">
+  <div class="suivi-header">
+    <h2>📊 Suivi RDV Partenaires</h2>
+    <span class="count-info">{{ rdvs|length }} RDV</span>
+
+    {% if not is_partenaire and centres %}
+    <form class="filtre-call" method="get" action="/partenaire/suivi-rdv">
+      <label for="sel-centre"><strong>Call :</strong></label>
+      <select id="sel-centre" name="centre_id" onchange="this.form.submit()">
+        <option value="">— Tous les calls —</option>
+        {% for c in centres %}
+        <option value="{{ c.id }}" {% if centre_id_filtre == c.id %}selected{% endif %}>{{ c.nom_societe }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    {% endif %}
+  </div>
+
+  <div class="suivi-table-wrap">
+    <table class="suivi-tbl">
+      <thead>
+        <tr>
+          <th class="th-info">Date RDV</th>
+          <th class="th-info">Prénom</th>
+          <th class="th-info">Nom</th>
+          <th class="th-info">Entreprise</th>
+          <th class="th-info">Tél</th>
+          {% if not is_partenaire %}<th class="th-info">Call</th>{% endif %}
+          <th class="th-suivi">Résultat</th>
+          <th class="th-suivi">Date rappel</th>
+          <th class="th-suivi">Heure rappel</th>
+          <th class="th-suivi">RDV avec</th>
+          <th class="th-suivi">Motif</th>
+          <th class="th-suivi">Commentaire</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rdvs %}
+        {% set row_class = 'rep-row' if r.suivi_resultat == 'REP' else ('rap-row' if r.suivi_resultat == 'RAP' else ('refus-row' if r.suivi_resultat == 'REFUS' else '')) %}
+        <tr class="{{ row_class }}" data-id="{{ r.id }}">
+          <td>{{ r.date_rdv }}</td>
+          <td>{{ r.prenom_contact or '' }}</td>
+          <td>{{ r.nom_contact or '' }}</td>
+          <td>{{ r.nom_societe_prospect or '' }}</td>
+          <td>{{ r.tel_portable or r.tel_fixe or '' }}</td>
+          {% if not is_partenaire %}<td>{{ r.centre_nom or '' }}</td>{% endif %}
+
+          <!-- Résultat -->
+          <td>
+            <select class="cell-edit" data-id="{{ r.id }}" data-champ="suivi_resultat" onchange="saveField(this)">
+              <option value="" {% if not r.suivi_resultat %}selected{% endif %}>—</option>
+              <option value="REP"   {% if r.suivi_resultat == 'REP'   %}selected{% endif %}>REP</option>
+              <option value="RAP"   {% if r.suivi_resultat == 'RAP'   %}selected{% endif %}>RAP</option>
+              <option value="REFUS" {% if r.suivi_resultat == 'REFUS' %}selected{% endif %}>REFUS</option>
+            </select>
+          </td>
+
+          <!-- Date rappel -->
+          <td>
+            <input type="date" class="cell-edit" value="{{ r.suivi_date_rappel or '' }}"
+              data-id="{{ r.id }}" data-champ="suivi_date_rappel"
+              onchange="saveField(this)">
+          </td>
+
+          <!-- Heure rappel -->
+          <td>
+            <input type="time" class="cell-edit" value="{{ r.suivi_heure_rappel or '' }}"
+              data-id="{{ r.id }}" data-champ="suivi_heure_rappel"
+              onchange="saveField(this)">
+          </td>
+
+          <!-- RDV avec -->
+          <td>
+            <input type="text" class="cell-edit" value="{{ r.suivi_rdv_avec or '' }}"
+              placeholder="commercial…"
+              data-id="{{ r.id }}" data-champ="suivi_rdv_avec"
+              onblur="saveField(this)">
+          </td>
+
+          <!-- Motif -->
+          <td>
+            <input type="text" class="cell-edit" value="{{ r.suivi_motif or '' }}"
+              placeholder="motif…"
+              data-id="{{ r.id }}" data-champ="suivi_motif"
+              onblur="saveField(this)">
+          </td>
+
+          <!-- Commentaire -->
+          <td>
+            <input type="text" class="cell-edit" value="{{ r.suivi_commentaire or '' }}"
+              placeholder="commentaire…"
+              data-id="{{ r.id }}" data-champ="suivi_commentaire"
+              onblur="saveField(this)">
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="{% if is_partenaire %}11{% else %}12{% endif %}" style="text-align:center;color:#888;padding:24px;">Aucun RDV trouvé.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function saveField(el) {
+  const rdvId = el.dataset.id;
+  const champ = el.dataset.champ;
+  const valeur = el.value;
+
+  const fd = new FormData();
+  fd.append('rdv_id', rdvId);
+  fd.append('champ', champ);
+  fd.append('valeur', valeur);
+
+  fetch('/partenaire/suivi-rdv/update', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(data => {
+      if (data.ok) {
+        // Mettre à jour la couleur de ligne si résultat changé
+        if (champ === 'suivi_resultat') {
+          const row = el.closest('tr');
+          row.classList.remove('rep-row','rap-row','refus-row');
+          if (valeur === 'REP')   row.classList.add('rep-row');
+          if (valeur === 'RAP')   row.classList.add('rap-row');
+          if (valeur === 'REFUS') row.classList.add('refus-row');
+        }
+        flashOk(el);
+      }
+    })
+    .catch(() => {});
+}
+
+function flashOk(el) {
+  let span = el.parentElement.querySelector('.saved-flash');
+  if (!span) {
+    span = document.createElement('span');
+    span.className = 'saved-flash';
+    span.textContent = '✓';
+    el.parentElement.appendChild(span);
+  }
+  span.classList.add('show');
+  setTimeout(() => span.classList.remove('show'), 1500);
+}
+</script>
+{% endblock %}

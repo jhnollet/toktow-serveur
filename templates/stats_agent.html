@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Détail {{ ag.prenom }} {{ ag.nom }} — {{ jour }}{% endblock %}
+
+{% block extra_head %}
+<style>
+.sa-wrap { padding: 20px; max-width: 1100px; margin: 0 auto; }
+
+.sa-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+.sa-title { font-size: 1.3rem; font-weight: 700; color: #1e293b; }
+.sa-title span { color: #6366f1; }
+.sa-back { text-decoration: none; font-size: 0.85rem; color: #6366f1; font-weight: 600; padding: 6px 14px; border: 1.5px solid #6366f1; border-radius: 6px; }
+.sa-back:hover { background: #6366f1; color: #fff; }
+
+.sa-compteurs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
+.sa-chip { padding: 6px 16px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; }
+.chip-total   { background: #ede9fe; color: #6d28d9; }
+.chip-hc      { background: #fee2e2; color: #dc2626; }
+.chip-rep     { background: #f1f5f9; color: #475569; }
+.chip-int     { background: #fce7f3; color: #be185d; }
+.chip-rappel  { background: #e0f2fe; color: #0369a1; }
+.chip-rdv     { background: #dcfce7; color: #16a34a; }
+.chip-msg     { background: #fef9c3; color: #a16207; }
+
+table.sa-table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 6px rgba(0,0,0,.08); }
+table.sa-table th { background: #1e293b; color: #f8fafc; font-size: 0.78rem; font-weight: 600; padding: 10px 14px; text-align: left; }
+table.sa-table td { padding: 9px 14px; font-size: 0.84rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+table.sa-table tr:last-child td { border-bottom: none; }
+table.sa-table tr:hover td { background: #f8fafc; }
+
+.statut-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+.s-hors_cible   { background: #fee2e2; color: #dc2626; }
+.s-pas_repondu  { background: #f1f5f9; color: #475569; }
+.s-pas_interesse{ background: #fce7f3; color: #be185d; }
+.s-rappeler     { background: #e0f2fe; color: #0369a1; }
+.s-rdv_pris     { background: #dcfce7; color: #16a34a; }
+.s-messagerie   { background: #fef9c3; color: #a16207; }
+
+.note-cell { font-size: 0.78rem; color: #64748b; font-style: italic; max-width: 260px; }
+.campagne-cell { font-size: 0.78rem; color: #6366f1; font-weight: 600; }
+.heure-cell { font-weight: 600; color: #334155; white-space: nowrap; }
+.tel-cell { font-family: monospace; font-size: 0.83rem; color: #0f172a; }
+
+tr.row-hors_cible td { background: #fff5f5; }
+.s-vendu { background: #dcfce7; color: #0B6E3A; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sa-wrap">
+    <div class="sa-header">
+        <div class="sa-title">
+            📋 <span>{{ ag.prenom }} {{ ag.nom }}</span> — {{ jour }}
+        </div>
+        <a href="/stats-live" class="sa-back">← Stats Live</a>
+    </div>
+
+    <!-- Compteurs -->
+    <div class="sa-compteurs">
+        <span class="sa-chip chip-total">{{ total }} appels</span>
+        {% if compteurs.get('vendu') %}
+        <span class="sa-chip" style="background:#dcfce7;color:#0B6E3A">💰 {{ compteurs.vendu }} vendu ({{ (compteurs.vendu / total * 100)|round|int }}%)</span>
+        {% endif %}
+        {% if compteurs.get('hors_cible') %}
+        <span class="sa-chip chip-hc">⛔ {{ compteurs.hors_cible }} hors_cible ({{ (compteurs.hors_cible / total * 100)|round|int }}%)</span>
+        {% endif %}
+        {% if compteurs.get('pas_repondu') %}
+        <span class="sa-chip chip-rep">{{ compteurs.pas_repondu }} pas_répondu</span>
+        {% endif %}
+        {% if compteurs.get('messagerie') %}
+        <span class="sa-chip chip-msg">{{ compteurs.messagerie }} messagerie</span>
+        {% endif %}
+        {% if compteurs.get('pas_interesse') %}
+        <span class="sa-chip chip-int">{{ compteurs.pas_interesse }} pas_intéressé</span>
+        {% endif %}
+        {% if compteurs.get('rappeler') %}
+        <span class="sa-chip chip-rappel">{{ compteurs.rappeler }} rappel</span>
+        {% endif %}
+        {% if compteurs.get('rdv_pris') %}
+        <span class="sa-chip chip-rdv">✅ {{ compteurs.rdv_pris }} RDV</span>
+        {% endif %}
+    </div>
+
+    <!-- Tableau -->
+    {% if appels %}
+    <table class="sa-table">
+        <thead>
+            <tr>
+                <th>Heure</th>
+                <th>Agence</th>
+                <th>Téléphone</th>
+                <th>Qualification</th>
+                <th>Campagne</th>
+                <th>Note</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for a in appels %}
+        <tr class="row-{{ a.statut }}">
+            <td class="heure-cell">{{ a.heure }}</td>
+            <td>{{ a.nom_agence }}</td>
+            <td class="tel-cell">{{ a.tel }}</td>
+            <td><span class="statut-badge s-{{ a.statut }}">
+                {% if a.statut == 'vendu' %}💰 vendu
+                {% elif a.statut == 'hors_cible' %}⛔ hors_cible
+                {% elif a.statut == 'rdv_pris' %}✅ RDV pris
+                {% elif a.statut == 'rappeler' %}🔵 rappeler
+                {% elif a.statut == 'pas_interesse' %}✖ pas_intéressé
+                {% elif a.statut == 'messagerie' %}📞 messagerie
+                {% else %}{{ a.statut }}{% endif %}
+            </span></td>
+            <td class="campagne-cell">{{ a.campagne }}</td>
+            <td class="note-cell">{{ a.note }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="color:#64748b; text-align:center; margin-top:40px;">Aucun appel enregistré pour cette journée.</p>
+    {% endif %}
+</div>
+{% endblock %}

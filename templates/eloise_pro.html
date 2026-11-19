@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Éloïse — Mon espace</title>
+<style>
+  :root{--accent:#e94560;--bg:#f4f6fb;--card:#fff;--text:#1a1a2e;--muted:#888;--green:#27ae60;--border:#e8eaf0}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'Segoe UI',sans-serif;min-height:100vh;padding:0 0 40px}
+
+  .header{background:linear-gradient(135deg,#e94560,#ff6b35);padding:32px 20px 52px;text-align:center;color:#fff}
+  .header .icon-circle{width:72px;height:72px;background:rgba(255,255,255,0.25);
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    margin:0 auto 16px;font-size:32px}
+  .header h1{font-size:26px;font-weight:700;margin-bottom:6px}
+  .header p{font-size:13px;opacity:0.85;line-height:1.5;max-width:300px;margin:0 auto}
+
+  .wrap{max-width:480px;margin:-28px auto 0;padding:0 16px}
+
+  .card{background:var(--card);border-radius:20px;padding:24px;margin-bottom:14px;
+    box-shadow:0 2px 12px rgba(0,0,0,0.06)}
+  .card-title{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;
+    letter-spacing:.5px;margin-bottom:16px}
+
+  /* Toggle */
+  .toggle-row{display:flex;align-items:center;justify-content:space-between}
+  .toggle-label{font-size:17px;font-weight:600}
+  .toggle-wrap{position:relative;width:54px;height:30px;flex-shrink:0}
+  .toggle-wrap input{opacity:0;width:0;height:0;position:absolute}
+  .slider{position:absolute;inset:0;background:#ccc;border-radius:30px;cursor:pointer;transition:.3s}
+  .slider:before{content:'';position:absolute;width:22px;height:22px;left:4px;bottom:4px;
+    background:#fff;border-radius:50%;transition:.3s;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+  input:checked + .slider{background:var(--green)}
+  input:checked + .slider:before{transform:translateX(24px)}
+
+  .status-msg{margin-top:14px;padding:12px 16px;border-radius:12px;font-size:13px;font-weight:500;
+    display:flex;align-items:center;gap:8px;line-height:1.4}
+  .status-on{background:#eafaf1;color:var(--green);border:1px solid #a9dfbf}
+  .status-off{background:#fdf2f4;color:#c0392b;border:1px solid #f5b7c0}
+
+  /* Numéro Éloïse */
+  .eloise-num-box{background:#f0f4ff;border:1px solid #c5d3f5;border-radius:12px;
+    padding:14px 16px;margin-top:14px;display:flex;align-items:center;justify-content:space-between}
+  .eloise-num-label{font-size:11px;color:#6b7bb8;margin-bottom:3px}
+  .eloise-num-val{font-size:18px;font-weight:700;color:#3a56c5;letter-spacing:.5px}
+  .copy-btn{font-size:12px;color:#6b7bb8;background:#e0e7ff;border:none;
+    border-radius:8px;padding:6px 10px;cursor:pointer}
+
+  /* Appels */
+  .appel-row{padding:12px;border-radius:12px;background:#f8f9fb;
+    margin-bottom:8px;display:flex;gap:12px;align-items:flex-start}
+  .appel-icon{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;
+    justify-content:center;font-size:16px;flex-shrink:0;background:#eaf4ff}
+  .icon-sms{background:#fff3e0}
+  .appel-info{flex:1;min-width:0}
+  .appel-tel{font-weight:600;font-size:14px}
+  .appel-action{font-size:12px;color:var(--muted);margin-top:2px}
+  .appel-date{font-size:11px;color:var(--muted);white-space:nowrap}
+  .empty{text-align:center;color:var(--muted);padding:24px;font-size:13px}
+
+  /* Forms */
+  .form-group{margin-bottom:14px}
+  label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  input[type=tel],input[type=email],input[type=text],input[type=password]{
+    width:100%;padding:13px;background:#f4f6fb;
+    border:1.5px solid var(--border);border-radius:12px;color:var(--text);font-size:15px;outline:none}
+  input:focus{border-color:var(--accent)}
+  .btn-primary{width:100%;padding:14px;background:linear-gradient(135deg,var(--accent),#ff6b35);
+    color:#fff;border:none;border-radius:14px;font-size:15px;font-weight:700;cursor:pointer;margin-top:4px}
+  .msg-error{padding:12px;border-radius:10px;background:#fdf2f4;color:#c0392b;
+    font-size:13px;margin-bottom:14px;border:1px solid #f5b7c0}
+  .msg-success{padding:12px;border-radius:10px;background:#eafaf1;color:#1e8449;
+    font-size:13px;margin-bottom:14px;border:1px solid #a9dfbf}
+
+  .top-row{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px}
+  .commerce-name{font-size:16px;font-weight:700}
+  .commerce-tel{font-size:13px;color:var(--muted);margin-top:2px}
+  .logout-link{font-size:12px;color:var(--muted);text-decoration:none}
+
+  /* Étapes inscription */
+  .steps{display:flex;justify-content:center;gap:6px;margin-bottom:20px}
+  .step{width:8px;height:8px;border-radius:50%;background:#e8eaf0}
+  .step.active{background:var(--accent);width:20px;border-radius:4px}
+
+  .divider{height:1px;background:var(--border);margin:16px 0}
+  .switch-link{text-align:center;font-size:13px;color:var(--muted);margin-top:12px}
+  .switch-link a{color:var(--accent);text-decoration:none;font-weight:600}
+
+  /* Upload message */
+  .upload-zone{border:2px dashed var(--border);border-radius:12px;padding:24px;
+    text-align:center;cursor:pointer;margin-top:8px;transition:.2s}
+  .upload-zone:hover{border-color:var(--accent);background:#fff5f7}
+  .upload-zone input{display:none}
+  .upload-zone p{font-size:13px;color:var(--muted);margin-top:8px}
+  .upload-done{color:var(--green);font-weight:600;font-size:13px;margin-top:8px}
+
+  /* Instruction GSM */
+  .gsm-instruction{background:#fffbe6;border:1px solid #ffe082;border-radius:12px;
+    padding:16px;margin-top:14px;font-size:13px;line-height:1.6}
+  .gsm-instruction strong{color:#e65100}
+  .gsm-code{font-family:monospace;background:#fff3cd;padding:3px 8px;border-radius:6px;
+    font-size:15px;font-weight:700;color:#e65100}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="icon-circle">📞</div>
+  <h1>Éloïse</h1>
+  <p>Éloïse, le répondeur IA qui améliore la satisfaction de vos clients... et votre chiffre d'affaires.</p>
+</div>
+
+<div class="wrap">
+
+{% if error %}<div class="msg-error">{{ error }}</div>{% endif %}
+{% if success %}<div class="msg-success">{{ success }}</div>{% endif %}
+
+{% if commerce %}
+{# ── DASHBOARD COMMERÇANT ── #}
+<div class="card">
+  <div class="top-row">
+    <div>
+      <div class="commerce-name">{{ commerce.nom }}</div>
+      <div class="commerce-tel">{{ commerce.telephone }}</div>
+    </div>
+    <a href="/eloise/pro/{{ telephone }}/logout" class="logout-link">Déconnexion</a>
+  </div>
+
+  <div class="toggle-row">
+    <span class="toggle-label">Répondeur actif</span>
+    <label class="toggle-wrap">
+      <input type="checkbox" id="devToggle" {% if commerce.deviation_active %}checked{% endif %}
+             onchange="handleToggle(this)">
+      <span class="slider"></span>
+    </label>
+  </div>
+
+  <div class="status-msg {% if commerce.deviation_active %}status-on{% else %}status-off{% endif %}" id="statusMsg">
+    {% if commerce.deviation_active %}
+      ✅ Actif — Éloïse gère en coulisse
+    {% else %}
+      ⏸️ Inactif — vos appels arrivent normalement
+    {% endif %}
+  </div>
+
+  {% if not commerce.eloise_number %}
+  <div class="status-msg" style="background:#fff8e6;color:#8a6d00;border:1px solid #ffe082;margin-top:10px">
+    ⏳ Votre ligne dédiée est en cours d'attribution — vous la recevrez par email très bientôt.
+  </div>
+  {% endif %}
+
+  {% if commerce.eloise_number %}
+  <a href="#" id="codeToggleLink" style="display:block;text-align:center;font-size:13px;color:var(--muted);text-decoration:none;margin-top:10px"
+     onclick="document.getElementById('codeSection').style.display='';this.style.display='none';return false">🔑 Voir mon code d'activation</a>
+  <div id="codeSection" style="display:none">
+    <div class="eloise-num-box">
+      <div>
+        <div class="eloise-num-label">Votre numéro Éloïse</div>
+        <div class="eloise-num-val" id="eloiseNum">{{ commerce.eloise_number }}</div>
+      </div>
+      <button class="copy-btn" onclick="copyNum()">Copier</button>
+    </div>
+
+    <div class="gsm-instruction" id="gsmHint">
+      <strong>📱 Sur votre mobile ({{ commerce.telephone }}), un seul code active tout :</strong>
+
+      <div style="background:#fff;border-radius:10px;padding:12px 14px;margin:12px 0">
+        <span style="font-size:13px;color:#555">Couvre les 3 cas en une fois : vous ne décrochez pas, téléphone éteint/injoignable, ou déjà en ligne.</span>
+        <div style="display:flex;align-items:center;gap:10px;margin:10px 0 4px">
+          <span class="gsm-code" id="gsmCode">**004*{{ commerce.eloise_number }}#</span>
+          <button onclick="copyGsm()" style="font-size:12px;background:#ffe082;border:none;border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:600">Copier</button>
+        </div>
+        <span style="font-size:12px;color:#888">Pour désactiver : <span class="gsm-code">##004#</span></span>
+      </div>
+
+      <span style="font-size:12px;color:#888">→ Votre téléphone affichera "Enregistrement réussi", une seule fois suffit</span>
+    </div>
+
+    {% if commerce.telephone_fixe %}
+    <div class="gsm-instruction" style="margin-top:12px;background:#eef2ff;border-color:#c5d3f5">
+      <strong>☎️ Sur votre ligne fixe ({{ commerce.telephone_fixe }}) :</strong><br><br>
+      <span style="font-size:13px;color:#555">Le code dépend de votre opérateur. Remplacez <strong>{{ commerce.eloise_number }}</strong> par votre numéro Éloïse ci-dessus dans le code correspondant :</span>
+
+      <div style="background:#fff;border-radius:10px;padding:12px 14px;margin:12px 0">
+        <div style="font-weight:700;font-size:13px;margin-bottom:4px">Proximus</div>
+        <span class="gsm-code">**61*{{ commerce.eloise_number }}#</span>
+        <div style="font-size:11px;color:#888;margin-top:4px">Renvoi sur non-réponse. Désactiver : <span class="gsm-code">##61#</span>. Alternative : Phone Manager au 1987 (gratuit depuis votre ligne fixe).</div>
+      </div>
+
+      <div style="background:#fff;border-radius:10px;padding:12px 14px;margin:12px 0">
+        <div style="font-weight:700;font-size:13px;margin-bottom:4px">VOO / Orange (réseau VOO)</div>
+        <span class="gsm-code">*61*{{ commerce.eloise_number }}#</span>
+        <div style="font-size:11px;color:#888;margin-top:4px">Renvoi sur non-réponse. Désactiver : <span class="gsm-code">#61#</span>. ⚠️ Le service "transfert d'appel" doit d'abord être activé sur votre ligne (contactez le 078/50.50.50 si le code ne fonctionne pas).</div>
+      </div>
+
+      <div style="background:#fff;border-radius:10px;padding:12px 14px;margin:12px 0">
+        <div style="font-weight:700;font-size:13px;margin-bottom:4px">Telenet</div>
+        <span class="gsm-code">*61*{{ commerce.eloise_number }}#</span>
+        <div style="font-size:11px;color:#888;margin-top:4px">Renvoi sur non-réponse (après 20 sec). Désactiver : <span class="gsm-code">#61#</span>.</div>
+      </div>
+
+      <span style="font-size:12px;color:#888">Le code ne passe pas, ou votre opérateur n'est pas dans la liste ? Contactez le service client de votre opérateur en demandant le "renvoi d'appel sur non-réponse" vers {{ commerce.eloise_number }} — c'est un réglage standard chez tous les opérateurs belges.</span>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="divider"></div>
+  <a href="#" id="demoToggleLink" style="display:block;text-align:center;font-size:13px;color:var(--muted);text-decoration:none"
+     onclick="document.getElementById('demoSection').style.display='';this.style.display='none';return false">🎭 Profils démo</a>
+  <div id="demoSection" style="display:none">
+
+    {% if profils %}
+    <div style="margin-top:14px">
+      {% for p in profils %}
+      <div style="display:flex;align-items:center;gap:8px;background:#f8f9fb;border-radius:12px;padding:10px 12px;margin-bottom:8px">
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600;font-size:14px{% if commerce.nom == p.nom %};color:var(--green){% endif %}">
+            {% if commerce.nom == p.nom %}✅ {% endif %}{{ p.nom }}
+          </div>
+          {% if p.hellovecard_url %}<div style="font-size:11px;color:var(--muted);word-break:break-all">{{ p.hellovecard_url }}</div>{% endif %}
+        </div>
+        <form method="post" action="/eloise/pro/{{ telephone }}/demo-profil/activate" style="margin:0">
+          <input type="hidden" name="profil_id" value="{{ p.id }}">
+          <button type="submit" class="copy-btn" style="white-space:nowrap">Activer</button>
+        </form>
+        <form method="post" action="/eloise/pro/{{ telephone }}/demo-profil/delete" style="margin:0"
+              onsubmit="return confirm('Supprimer ce profil démo ?')">
+          <input type="hidden" name="profil_id" value="{{ p.id }}">
+          <button type="submit" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px">🗑</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="empty" style="padding:14px 0">Aucun profil démo enregistré.</p>
+    {% endif %}
+
+    <a href="#" id="demoSaveToggleLink" style="display:block;text-align:center;font-size:13px;color:var(--accent);font-weight:600;text-decoration:none;margin-top:8px"
+       onclick="document.getElementById('demoSaveForm').style.display='';this.style.display='none';return false">💾 Enregistrer l'identité actuelle comme profil</a>
+    <form method="post" action="/eloise/pro/{{ telephone }}/demo-profil/save" id="demoSaveForm" style="display:none;margin-top:10px">
+      <div class="form-group">
+        <label>Nom du profil</label>
+        <input type="text" name="nom" value="{{ commerce.nom }}" required>
+      </div>
+      <div class="form-group">
+        <label>Lien carte HelloPass</label>
+        <input type="text" name="hellovecard_url" value="{{ commerce.hellovecard_url or '' }}">
+      </div>
+      <button type="submit" class="btn-primary">Enregistrer ce profil</button>
+    </form>
+  </div>
+
+  {% if commerce.message_path %}
+  <div class="divider"></div>
+  <a href="#" id="advancedToggleLink" style="display:block;text-align:center;font-size:13px;color:var(--muted);text-decoration:none"
+     onclick="document.getElementById('advancedSection').style.display='';this.style.display='none';return false">⚙️ Voir plus (message vocal, historique des appels)</a>
+  {% endif %}
+</div>
+
+<div id="advancedSection" style="display:{% if commerce.message_path %}none{% else %}block{% endif %}">
+
+{# ── MESSAGE VOCAL — ACCUEIL ── #}
+<div class="card">
+  <div class="card-title">Message d'accueil personnalisé</div>
+  {% if commerce.message_path %}
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <div class="upload-done">✅ Message enregistré</div>
+      <a href="#" style="font-size:13px;color:var(--accent);font-weight:600;text-decoration:none" onclick="document.getElementById('msgSetupBlock-accueil').style.display='';this.style.display='none';return false">✏️ Modifier</a>
+    </div>
+  {% else %}
+    <p style="font-size:13px;color:var(--muted);margin-bottom:12px">
+      Enregistrez votre message directement depuis votre téléphone, ou envoyez un fichier existant.
+    </p>
+  {% endif %}
+
+  <div id="msgSetupBlock-accueil" style="display:{% if commerce.message_path %}none{% else %}block{% endif %}">
+  <div style="background:#f4f6fb;border-radius:12px;padding:14px 16px;margin-bottom:14px">
+    <div style="font-size:12px;color:var(--muted);font-weight:600;margin-bottom:8px">💡 Exemple de message à lire</div>
+    <p style="font-size:13px;line-height:1.6;color:var(--text);margin-bottom:10px">
+      « Bonjour, vous êtes bien chez <strong>{{ commerce.nom if commerce else 'votre commerce' }}</strong>. Je ne suis pas disponible pour le moment.<br>
+      <strong>Tapez 1</strong> pour recevoir le lien de mon agenda par SMS,<br>
+      ou <strong>tapez 2</strong> et laissez un message après le bip. »
+    </p>
+    <audio controls style="width:100%" src="https://eloise.one/uploads/eloise/exemple_message.mp3"></audio>
+  </div>
+
+  <div id="recIdle-accueil">
+    <button type="button" class="btn-primary" style="background:linear-gradient(135deg,#e94560,#ff6b35)" onclick="startRecording('accueil')">🎙️ Enregistrer un message</button>
+  </div>
+
+  <div id="recOngoing-accueil" style="display:none;text-align:center;padding:16px 0">
+    <div style="font-size:28px;margin-bottom:6px">🔴</div>
+    <div style="font-size:14px;color:var(--muted);margin-bottom:12px">Enregistrement… <span id="recTimer-accueil">00:00</span></div>
+    <button type="button" class="btn-primary" onclick="stopRecording('accueil')">⏹ Arrêter</button>
+  </div>
+
+  <div id="recPreview-accueil" style="display:none;margin-top:12px">
+    <audio id="recAudioPlayer-accueil" controls style="width:100%;margin-bottom:10px"></audio>
+    <div style="display:flex;gap:8px">
+      <button type="button" class="btn-primary" style="flex:1" onclick="sendRecording('accueil')">✅ Sauver votre message</button>
+      <button type="button" class="btn-primary" style="flex:1;background:#ccc;color:#333" onclick="resetRecording('accueil')">🔁 Recommencer</button>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+  <div class="upload-zone" onclick="document.getElementById('audioInput-accueil').click()">
+    <div style="font-size:22px">📁</div>
+    <p>{% if commerce.message_path %}Ou changer via un fichier{% else %}Ou choisir un fichier audio existant{% endif %}</p>
+    <input type="file" id="audioInput-accueil" accept=".mp3,.m4a,.wav,.ogg,.aac,audio/*" onchange="uploadAudio(this,'accueil')">
+  </div>
+  <div id="uploadResult-accueil" style="margin-top:10px;font-size:13px"></div>
+  </div>
+</div>
+
+{# ── MESSAGE VOCAL — CLÔTURE ── #}
+<div class="card">
+  <div class="card-title">Message de clôture (fin d'appel)</div>
+  {% if commerce.cloture_path %}
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <div class="upload-done">✅ Clôture enregistrée</div>
+      <a href="#" style="font-size:13px;color:var(--accent);font-weight:600;text-decoration:none" onclick="document.getElementById('msgSetupBlock-cloture').style.display='';this.style.display='none';return false">✏️ Modifier</a>
+    </div>
+  {% else %}
+    <p style="font-size:13px;color:var(--muted);margin-bottom:12px">
+      Cette phrase est jouée à la fin de chaque appel (SMS envoyé, message laissé, ou raccroché). Enregistrez-la avec votre propre voix.
+    </p>
+  {% endif %}
+
+  <div id="msgSetupBlock-cloture" style="display:{% if commerce.cloture_path %}none{% else %}block{% endif %}">
+  <div style="background:#f4f6fb;border-radius:12px;padding:14px 16px;margin-bottom:14px">
+    <div style="font-size:12px;color:var(--muted);font-weight:600;margin-bottom:8px">💡 Exemple de message à lire</div>
+    <p style="font-size:13px;line-height:1.6;color:var(--text);margin-bottom:10px">
+      « Merci de votre appel ! »
+    </p>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:10px">
+      (Pas besoin de dire "à bientôt" — Éloïse le dit déjà juste avant votre message.)
+    </p>
+    <audio controls style="width:100%" src="https://eloise.one/uploads/eloise/exemple_cloture.mp3"></audio>
+  </div>
+
+  <div id="recIdle-cloture">
+    <button type="button" class="btn-primary" style="background:linear-gradient(135deg,#e94560,#ff6b35)" onclick="startRecording('cloture')">🎙️ Enregistrer un message</button>
+  </div>
+
+  <div id="recOngoing-cloture" style="display:none;text-align:center;padding:16px 0">
+    <div style="font-size:28px;margin-bottom:6px">🔴</div>
+    <div style="font-size:14px;color:var(--muted);margin-bottom:12px">Enregistrement… <span id="recTimer-cloture">00:00</span></div>
+    <button type="button" class="btn-primary" onclick="stopRecording('cloture')">⏹ Arrêter</button>
+  </div>
+
+  <div id="recPreview-cloture" style="display:none;margin-top:12px">
+    <audio id="recAudioPlayer-cloture" controls style="width:100%;margin-bottom:10px"></audio>
+    <div style="display:flex;gap:8px">
+      <button type="button" class="btn-primary" style="flex:1" onclick="sendRecording('cloture')">✅ Sauver votre message</button>
+      <button type="button" class="btn-primary" style="flex:1;background:#ccc;color:#333" onclick="resetRecording('cloture')">🔁 Recommencer</button>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+  <div class="upload-zone" onclick="document.getElementById('audioInput-cloture').click()">
+    <div style="font-size:22px">📁</div>
+    <p>{% if commerce.cloture_path %}Ou changer via un fichier{% else %}Ou choisir un fichier audio existant{% endif %}</p>
+    <input type="file" id="audioInput-cloture" accept=".mp3,.m4a,.wav,.ogg,.aac,audio/*" onchange="uploadAudio(this,'cloture')">
+  </div>
+  <div id="uploadResult-cloture" style="margin-top:10px;font-size:13px"></div>
+  </div>
+</div>
+{# ── DERNIERS APPELS ── #}
+<div class="card">
+  <div class="card-title">Derniers appels reçus</div>
+  {% if appels %}
+    {% for a in appels %}
+    <div class="appel-row">
+      <div class="appel-icon {% if a.action == 'sms' %}icon-sms{% endif %}">
+        {% if a.action == 'sms' %}💳{% elif a.action == 'message' %}🎙️{% else %}📞{% endif %}
+      </div>
+      <div class="appel-info">
+        <div class="appel-tel">{{ a.tel_client or 'Numéro masqué' }}</div>
+        <div class="appel-action">
+          {% if a.action == 'sms' %}Carte digitale envoyée
+          {% elif a.action == 'message' %}Message vocal laissé
+          {% else %}{{ a.action }}{% endif %}
+        </div>
+      </div>
+      <div class="appel-date">{{ a.created_at[5:16] if a.created_at else '' }}</div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="empty">Aucun appel pour le moment</div>
+  {% endif %}
+</div>
+
+</div>
+
+{% elif exists %}
+{# ── LOGIN — compte existe mais pas connecté ── #}
+<div class="card" style="margin-top:0">
+  <div class="card-title">Connexion</div>
+  <form method="POST" action="/eloise/pro/{{ telephone }}/login">
+    <div class="form-group">
+      <label>Code PIN</label>
+      <input type="password" name="pin" placeholder="Votre code PIN" required autofocus inputmode="numeric">
+    </div>
+    <button class="btn-primary" type="submit">Accéder →</button>
+  </form>
+</div>
+
+{% else %}
+{# ── INSCRIPTION — premier accès ── #}
+<div class="card" style="margin-top:0">
+  <div class="card-title">Créer votre espace Éloïse</div>
+
+  <p style="font-size:13px;color:var(--muted);margin-bottom:18px;line-height:1.5">
+    Votre numéro <strong>{{ telephone }}</strong> n'est pas encore enregistré.<br>
+    Créez votre accès en 30 secondes.
+  </p>
+
+  <form method="POST" action="/eloise/pro/{{ telephone }}/register">
+    <div class="form-group">
+      <label>Nom du salon / commerce</label>
+      <input type="text" name="nom" placeholder="Ex : Salon Éléonore" required>
+    </div>
+    <div class="form-group">
+      <label>Votre prénom (indispensable)</label>
+      <input type="text" name="prenom" placeholder="Ex : Éléonore" required>
+      <p style="font-size:12px;color:var(--muted);margin-top:4px">
+        Éloïse s'en sert pour vous parler personnellement au téléphone ("je l'envoie par mail à [votre prénom]").
+      </p>
+    </div>
+    <div class="form-group">
+      <label>Votre email</label>
+      <input type="email" name="email" placeholder="contact@example.com" required>
+    </div>
+    <div class="form-group">
+      <label>Votre numéro fixe (obligatoire)</label>
+      <input type="tel" name="telephone_fixe" placeholder="Ex : 02 345 67 89" required>
+    </div>
+    <div class="divider"></div>
+    <div class="form-group">
+      <label>Choisissez un code PIN (4 chiffres minimum)</label>
+      <input type="password" name="pin" placeholder="Code PIN" required inputmode="numeric">
+    </div>
+    <div class="form-group">
+      <label>Confirmez le code PIN</label>
+      <input type="password" name="pin2" placeholder="Confirmer PIN" required inputmode="numeric">
+    </div>
+    <button class="btn-primary" type="submit">Créer mon espace →</button>
+  </form>
+</div>
+{% endif %}
+
+</div>
+
+<script>
+const ELOISE_NUM = "{{ commerce.eloise_number if commerce and commerce.eloise_number else '' }}";
+const TEL = "{{ telephone }}";
+const COMMERCE_ID = {{ commerce.id if commerce else 'null' }};
+
+async function handleToggle(cb) {
+  const active = cb.checked;
+  const msg = document.getElementById('statusMsg');
+  const codeSection = document.getElementById('codeSection');
+  const codeLink = document.getElementById('codeToggleLink');
+
+  if (active) {
+    msg.className = 'status-msg status-on';
+    msg.innerHTML = '✅ Actif — Éloïse gère en coulisse';
+    if (codeSection) codeSection.style.display = '';
+    if (codeLink) codeLink.style.display = 'none';
+  } else {
+    msg.className = 'status-msg status-off';
+    msg.innerHTML = '⏸️ Inactif — vos appels arrivent normalement';
+  }
+
+  await fetch(`/eloise/pro/${TEL}/toggle`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({active: active})
+  });
+
+  // Pas de tel: automatique — l'utilisateur copie le code et le compose manuellement
+}
+
+function copyNum() {
+  const n = document.getElementById('eloiseNum');
+  if (n) navigator.clipboard.writeText(n.textContent.trim())
+    .then(() => alert('Numéro copié !'));
+}
+
+function copyGsm() {
+  const c = document.getElementById('gsmCode');
+  if (c) navigator.clipboard.writeText(c.textContent.trim())
+    .then(() => alert('Code copié — composez-le sur votre téléphone'));
+}
+
+const recState = {
+  accueil: { mediaRecorder: null, recordedChunks: [], recordedBlob: null, recTimerInterval: null, recStartTime: 0, endpoint: 'upload-message' },
+  cloture: { mediaRecorder: null, recordedChunks: [], recordedBlob: null, recTimerInterval: null, recStartTime: 0, endpoint: 'upload-cloture' }
+};
+
+async function startRecording(kind) {
+  const st = recState[kind];
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    st.recordedChunks = [];
+    const mimeType = MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : 'audio/webm';
+    st.mediaRecorder = new MediaRecorder(stream, {mimeType});
+    st.mediaRecorder.ondataavailable = e => { if (e.data.size > 0) st.recordedChunks.push(e.data); };
+    st.mediaRecorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      clearInterval(st.recTimerInterval);
+      const totalSize = st.recordedChunks.reduce((n,c) => n + c.size, 0);
+      if (totalSize === 0) {
+        document.getElementById(`recOngoing-${kind}`).style.display = 'none';
+        document.getElementById(`recIdle-${kind}`).style.display = '';
+        alert("Aucun son capté, réessayez l'enregistrement (parlez bien pendant que ça enregistre).");
+        return;
+      }
+      st.recordedBlob = new Blob(st.recordedChunks, {type: mimeType});
+      document.getElementById(`recAudioPlayer-${kind}`).src = URL.createObjectURL(st.recordedBlob);
+      document.getElementById(`recOngoing-${kind}`).style.display = 'none';
+      document.getElementById(`recPreview-${kind}`).style.display = '';
+    };
+    st.mediaRecorder.start(250);
+    st.recStartTime = Date.now();
+    document.getElementById(`recIdle-${kind}`).style.display = 'none';
+    document.getElementById(`recPreview-${kind}`).style.display = 'none';
+    document.getElementById(`recOngoing-${kind}`).style.display = '';
+    st.recTimerInterval = setInterval(() => {
+      const s = Math.floor((Date.now() - st.recStartTime) / 1000);
+      const mm = String(Math.floor(s / 60)).padStart(2, '0');
+      const ss = String(s % 60).padStart(2, '0');
+      document.getElementById(`recTimer-${kind}`).textContent = `${mm}:${ss}`;
+    }, 500);
+  } catch (e) {
+    alert("Impossible d'accéder au micro : " + e.message);
+  }
+}
+
+function stopRecording(kind) {
+  const st = recState[kind];
+  if (st.mediaRecorder && st.mediaRecorder.state !== 'inactive') st.mediaRecorder.stop();
+}
+
+function resetRecording(kind) {
+  const st = recState[kind];
+  st.recordedBlob = null;
+  document.getElementById(`recPreview-${kind}`).style.display = 'none';
+  document.getElementById(`recIdle-${kind}`).style.display = '';
+  document.getElementById(`uploadResult-${kind}`).textContent = '';
+}
+
+async function sendRecording(kind) {
+  const st = recState[kind];
+  if (!st.recordedBlob) return;
+  const res = document.getElementById(`uploadResult-${kind}`);
+  res.textContent = 'Envoi en cours…';
+  const ext = st.recordedBlob.type.includes('mp4') ? 'm4a' : 'webm';
+  const fd = new FormData();
+  fd.append('audio', st.recordedBlob, `message.${ext}`);
+  try {
+    const r = await fetch(`/eloise/pro/${TEL}/${st.endpoint}`, {method: 'POST', body: fd});
+    const j = await r.json();
+    res.textContent = j.ok ? '✅ Message sauvé !' : '❌ Erreur : ' + (j.error || '');
+    res.style.color = j.ok ? '#27ae60' : '#c0392b';
+    if (j.ok) { document.getElementById(`recPreview-${kind}`).style.display = 'none'; document.getElementById(`recIdle-${kind}`).style.display = ''; }
+  } catch (e) {
+    res.textContent = '❌ Erreur réseau';
+    res.style.color = '#c0392b';
+  }
+}
+
+async function uploadAudio(input, kind) {
+  const file = input.files[0];
+  if (!file) return;
+  const st = recState[kind];
+  const res = document.getElementById(`uploadResult-${kind}`);
+  res.textContent = 'Envoi en cours…';
+  const fd = new FormData();
+  fd.append('audio', file);
+  try {
+    const r = await fetch(`/eloise/pro/${TEL}/${st.endpoint}`, {method:'POST', body:fd});
+    const j = await r.json();
+    res.textContent = j.ok ? '✅ Message sauvé !' : '❌ Erreur : ' + (j.error||'');
+    res.style.color = j.ok ? '#27ae60' : '#c0392b';
+  } catch(e) {
+    res.textContent = '❌ Erreur réseau';
+    res.style.color = '#c0392b';
+  }
+}
+
+// ── NOTIFICATIONS PUSH NATIVES iOS (app wrapper Capacitor "Eloise", APNs) ──
+// window.Capacitor est injecté automatiquement par le runtime natif (même en mode
+// server.url distant) — absent en navigateur classique, donc sans risque ailleurs.
+async function initIOSNativePush() {
+  if (!window.Capacitor || !window.Capacitor.isNativePlatform || !window.Capacitor.isNativePlatform()) return;
+  if (window.Capacitor.getPlatform && window.Capacitor.getPlatform() !== 'ios') return;
+  if (!COMMERCE_ID) return;
+  const { PushNotifications } = window.Capacitor.Plugins || {};
+  if (!PushNotifications) return;
+
+  try {
+    let perm = await PushNotifications.checkPermissions();
+    if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') {
+      perm = await PushNotifications.requestPermissions();
+    }
+    if (perm.receive !== 'granted') return;
+
+    PushNotifications.addListener('registration', async (token) => {
+      const fd = new FormData();
+      fd.append('commerce_id', COMMERCE_ID);
+      fd.append('device_token', token.value);
+      try { await fetch('/eloise/push-subscribe-ios', {method:'POST', body: fd}); } catch (e) { console.error('Envoi device token échoué', e); }
+    });
+    PushNotifications.addListener('registrationError', (err) => {
+      console.error('Enregistrement push iOS impossible', err);
+    });
+
+    await PushNotifications.register();
+  } catch (e) {
+    console.error('initIOSNativePush a échoué', e);
+  }
+}
+initIOSNativePush();
+</script>
+</body>
+</html>

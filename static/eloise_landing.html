@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.ico?v=2" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/static/eloise-favicon-32.png?v=2">
+<link rel="apple-touch-icon" href="/static/eloise-apple-touch-icon.png?v=2">
+<title>Éloïse : le répondeur IA qu'on n'entend jamais</title>
+<meta name="description" content="Pour 8,50€ par mois, sans engagement. Offre aux 50 premiers de ce mois.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://eloise.one/">
+<meta property="og:title" content="Éloïse : le répondeur IA qu'on n'entend jamais">
+<meta property="og:description" content="Pour 8,50€ par mois, sans engagement. Offre aux 50 premiers de ce mois.">
+<meta property="og:image" content="https://eloise.one/static/eloise-og-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root{--accent:#e94560;--bg:#f4f6fb;--card:#fff;--text:#1a1a2e;--muted:#666;--green:#27ae60;--border:#e8eaf0}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'Segoe UI',Helvetica,Arial,sans-serif;line-height:1.5}
+  a{color:inherit}
+  img{max-width:100%;display:block}
+
+  .title-block{text-align:center;padding:32px 20px 8px}
+  .title-block h1{font-size:32px;font-weight:800;margin-bottom:10px;color:var(--text)}
+  .title-block .tagline{font-size:16px;font-weight:600;color:var(--accent);max-width:480px;margin:0 auto 8px}
+  .title-block .subtagline{font-size:14px;color:var(--muted);max-width:480px;margin:0 auto}
+
+  .wrap{max-width:640px;margin:0 auto;padding:0 16px 60px}
+
+  .intro-card{background:var(--card);border-radius:20px;padding:28px 24px;margin-bottom:24px;
+    box-shadow:0 4px 24px rgba(0,0,0,.08);font-size:15px;color:var(--text)}
+
+  .price-card{background:linear-gradient(135deg,#1a1a2e,#2d2d4a);color:#fff;border-radius:20px;
+    padding:32px 24px;text-align:center;margin-bottom:32px;box-shadow:0 4px 24px rgba(0,0,0,.15)}
+  .price-card .price{font-size:44px;font-weight:800}
+  .price-card .price span{font-size:16px;font-weight:500;opacity:.8}
+  .price-card .price-note{font-size:13px;opacity:.75;margin-top:6px}
+  .price-card .promo50-landing{margin-bottom:16px;font-size:13px;font-weight:700;background:linear-gradient(135deg,#ffd166,#ffb199);color:#1a1a2e;border-radius:10px;padding:10px 12px}
+  .price-card .price-compare{margin-top:16px;font-size:13px;background:rgba(255,255,255,.1);
+    border-radius:10px;padding:10px 14px;display:inline-block}
+
+  .section-title{font-size:22px;font-weight:800;text-align:center;margin:8px 0 24px}
+
+  .features{display:flex;flex-direction:column;gap:14px;margin-bottom:36px}
+  .feature{background:var(--card);border-radius:16px;padding:20px;box-shadow:0 2px 12px rgba(0,0,0,.05);
+    display:flex;gap:16px;align-items:flex-start}
+  .feature .emoji{font-size:28px;flex-shrink:0}
+  .feature h3{font-size:16px;font-weight:700;margin-bottom:4px}
+  .feature p{font-size:14px;color:var(--muted)}
+  .feature p + p{margin-top:10px}
+  .feature ul{margin:10px 0 0;padding:0;list-style:none}
+  .feature ul li{font-size:14px;color:var(--muted);padding-left:22px;position:relative;margin-top:7px}
+  .feature ul li:before{content:'✓';position:absolute;left:0;color:var(--accent);font-weight:800}
+
+  .faq{margin-bottom:36px}
+  .faq details{background:var(--card);border-radius:14px;padding:16px 18px;margin-bottom:10px;
+    box-shadow:0 2px 10px rgba(0,0,0,.04)}
+  .faq summary{font-weight:700;font-size:15px;cursor:pointer;list-style:none}
+  .faq summary::-webkit-details-marker{display:none}
+  .faq summary:before{content:'+ ';color:var(--accent);font-weight:800}
+  .faq details[open] summary:before{content:'− '}
+  .faq p{font-size:14px;color:var(--muted);margin-top:10px}
+
+  .cta-card{background:var(--card);border-radius:20px;padding:28px 24px;box-shadow:0 4px 24px rgba(0,0,0,.08);text-align:center}
+  .cta-card h2{font-size:20px;font-weight:800;margin-bottom:8px}
+  .cta-card p{font-size:14px;color:var(--muted);margin-bottom:18px}
+  .form-group{margin-bottom:14px;text-align:left}
+  label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  input[type=tel]{width:100%;padding:13px;background:#f4f6fb;
+    border:1.5px solid var(--border);border-radius:12px;color:var(--text);font-size:16px;outline:none}
+  input:focus{border-color:var(--accent)}
+  .btn-primary{width:100%;padding:15px;background:linear-gradient(135deg,var(--accent),#ff6b35);
+    color:#fff;border:none;border-radius:14px;font-size:15px;font-weight:700;cursor:pointer}
+  .cta-note{font-size:12px;color:var(--muted);margin-top:12px}
+
+  .footer{text-align:center;font-size:12px;color:var(--muted);padding:30px 16px}
+
+  .full-bleed{width:100%;max-width:640px;height:auto;display:block;margin:0 auto}
+
+  .hero-quote{background:linear-gradient(135deg,#1a1a2e,#2d2d4a);color:#fff;
+    padding:22px 24px;text-align:center;max-width:640px;margin:0 auto}
+  .hero-quote p{font-size:14px;line-height:1.6;font-weight:600;margin:0}
+  .hero-quote .mark{color:var(--accent);font-weight:800;font-size:18px}
+</style>
+</head>
+<body>
+
+<img class="full-bleed" src="/static/eloise-hero.jpg" alt="Une coiffeuse s'occupe d'un client pendant qu'Éloïse gère l'appel manqué">
+
+<div class="hero-quote">
+  <p><span class="mark">«</span> C’est ma voix qui décroche, mais c’est Éloïse qui gère l’appel : c’est elle qui envoie le lien de mon agenda par SMS, transcrit les messages en texte… <span class="mark">»</span></p>
+</div>
+
+<img class="full-bleed" src="/static/eloise-toggle.jpg" alt="Le toggle Répondeur actif dans l'espace Éloïse, sur mobile">
+
+<div class="title-block">
+  <h1>Éloïse</h1>
+  <p class="tagline">Éloïse, l'IA qui a l'intelligence de répondre avec votre voix.</p>
+</div>
+
+<div class="wrap">
+
+  <div class="intro-card">
+    <p>Un client vous appelle. Vous êtes avec quelqu'un, vous ne décrochez pas. Il tombe sur un répondeur classique — silence, un bip, aucune réponse. Il raccroche et appelle le salon d'à côté.</p>
+    <p style="margin-top:12px"><strong>Vous ne saurez jamais que vous venez de perdre ce rendez-vous.</strong></p>
+  </div>
+
+  <div class="section-title">Ce que je fais</div>
+  <div class="features">
+    <div class="feature">
+      <div class="emoji">🎙️</div>
+      <div><h3>Je réponds avec votre voix, pas celle d'un robot</h3>
+      <p>Vous enregistrez votre message d'accueil depuis votre téléphone, en une minute. Quand vous ne pouvez pas décrocher, j'envoie votre message : votre client entend votre voix. Rassuré, il a confiance et réserve un rendez-vous au lieu de raccrocher et d'appeler ailleurs.</p></div>
+    </div>
+    <div class="feature">
+      <div class="emoji">💰</div>
+      <div><h3>Je remplis la caisse</h3>
+      <p>Si votre client veut réserver, je lui envoie votre lien de réservation par SMS. Il choisit son créneau et réserve seul, pendant que vous êtes avec quelqu'un d'autre. Ma gestion de l'appel en coulisse ajoute un rendez-vous dans votre agenda.</p></div>
+    </div>
+    <div class="feature">
+      <div class="emoji">🪪</div>
+      <div><h3>J'envoie bien plus qu'un simple lien</h3>
+      <p>Je transmets la <strong>carte de visite digitale</strong> de votre salon ou institut :</p>
+      <ul>
+        <li>L'image de votre salon</li>
+        <li>Un bouton central pour réserver dans votre agenda</li>
+        <li>Un bouton qui lui permet de sauver toutes vos coordonnées directement dans son répertoire téléphonique</li>
+        <li>Un bouton qui installe votre salon sur l'écran de son téléphone</li>
+        <li>Un appel direct sur WhatsApp</li>
+        <li>Un appel direct sur votre téléphone</li>
+        <li>L'accès direct à votre page Google et aux avis de vos clients fidèles</li>
+        <li>Votre Instagram, pour montrer votre travail</li>
+      </ul></div>
+    </div>
+    <div style="text-align:center;margin:22px 0 36px">
+      <p style="font-size:13px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">Ce que reçoit votre client</p>
+      <img style="display:block;width:100%;max-width:340px;margin:0 auto;border-radius:16px" src="/static/eloise-carte-exemple.jpg" alt="Exemple de carte de visite digitale envoyée par Éloïse, à l'image d'un salon de coiffure">
+    </div>
+    <div class="feature">
+      <div class="emoji">🎧</div>
+      <div><h3>Je vous transcris les messages et vous les envoie par email</h3>
+      <p>Si votre client préfère laisser un message, je vous l'envoie aussitôt transcrit par email. Vous rappelez si besoin, toutes les infos sous les yeux. Avec moi, vous ne passerez plus vos soirées à écouter et à répondre à vos messages.</p></div>
+    </div>
+    <div class="feature">
+      <div class="emoji">🔀</div>
+      <div><h3>Je m'active d'un simple interrupteur</h3>
+      <p>Depuis votre espace, sur votre tél, un bouton on/off suffit. Aucune configuration, aucun matériel, aucune application. Vous m'allumez quand vous êtes occupé, vous me coupez quand vous êtes libre.</p></div>
+    </div>
+    <div class="feature">
+      <div class="emoji">🐕</div>
+      <div><h3>Ce que je ne fais pas</h3>
+      <p>La vaisselle, ranger le salon, sortir le chien.</p></div>
+    </div>
+  </div>
+
+  <div class="price-card" id="price-card">
+    <div class="price">8,50€<span> / mois</span></div>
+    <div class="price-note">Sans engagement, sans frais d'installation</div>
+    <div class="price-compare">Les répondeurs IA du marché coûtent en général entre 50€ et 90€/mois</div>
+  </div>
+
+  <div class="section-title">Les questions qu'on nous pose le plus souvent</div>
+  <div class="faq">
+    <details>
+      <summary>Quel est le meilleur répondeur IA pour un commerce de proximité ?</summary>
+      <p>Le bon répondeur IA pour un commerce de proximité, c'est celui qui lui offre une relation client améliorée. Il comble efficacement le vide de votre absence en apportant une solution concrète à votre client.</p>
+    </details>
+    <details>
+      <summary>Comment ne plus perdre de chiffre d'affaires quand je suis occupé ?</summary>
+      <p>Activez le renvoi d'appel depuis votre portable (un interrupteur on/off suffit) et Éloïse gère en coulisse : elle envoie à la demande votre lien de réservation par SMS. Rassuré par votre accueil, votre client ajoute un rendez-vous et de l'argent dans votre caisse. Éloïse remplit votre agenda même quand vous n'avez pas le temps de répondre.</p>
+    </details>
+    <details>
+      <summary>Combien coûte Éloïse ?</summary>
+      <p>En réalité, Éloïse ne vous coûte rien : un seul rendez-vous de plus dans votre agenda et elle est largement payée. En moyenne, elle vous apporte plus de 20% de rendez-vous supplémentaires : elle ne vous coûte donc pas, elle vous fait gagner de l'argent. Concrètement, l'offre est à 8,50€/mois, sans engagement et sans frais d'installation. Le lien envoyé par SMS est facturé au coût réseau réel, sans marge : 0,07€ par SMS en Belgique, soit 3,50€ pour 50 rendez-vous.</p>
+    </details>
+    <details>
+      <summary>Comment activer Éloïse la première fois sur mon téléphone ?</summary>
+      <p>Depuis votre espace Éloïse sur votre tél, vous activez le renvoi d'appel en un geste : la première fois, un code est généré et affiché à l'écran, il suffit de le composer une seule fois (comme un renvoi d'appel classique). Aucune application à installer, aucun matériel.</p>
+    </details>
+  </div>
+
+  <div class="cta-card">
+    <h2>Je veux qu'Éloïse réponde à mes appels</h2>
+    <p>8,50€/mois, sans engagement. Paiement sécurisé, mise en service juste après.</p>
+    <a class="btn-primary" id="cta-abonnement" style="display:block;text-decoration:none" href="https://hellostar.be/inscription/eloise/entry.php">Je m'abonne — 8,50€/mois</a>
+    <p class="cta-note">Vous recevrez le lien pour configurer votre voix et votre numéro juste après le paiement.</p>
+  </div>
+
+  <div class="footer">
+    Éloïse — un produit HelloStar<br>
+    Message commercial B2B (démarchage professionnel).<br>
+    <a href="https://hellostar.be/opt-out/">Se désinscrire</a>
+  </div>
+
+</div>
+
+<script>
+// Offre 50 premiers (lien SMS campagne voicemail) : le flag promo50 transite par l'URL
+// de la landing (jamais affiché ici, cf. consigne 29/08) et n'apparaît que dans le tunnel
+// de paiement, au niveau du prix.
+if (new URLSearchParams(location.search).get('promo50') === '1') {
+  var cta = document.getElementById('cta-abonnement');
+  if (cta) cta.href += (cta.href.includes('?') ? '&' : '?') + 'promo50=1';
+
+  var priceCard = document.getElementById('price-card');
+  if (priceCard) {
+    var banner = document.createElement('div');
+    banner.className = 'promo50-landing';
+    banner.textContent = '🎉 Offre 50 premiers : prix bloqué 3 ans';
+    priceCard.insertBefore(banner, priceCard.firstChild);
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1732 @@
+{% extends "base.html" %}
+{% block title %}Prod Call1 — TOKTOW{% endblock %}
+{% block body_class %}body-call1{% endblock %}
+{% block header_class %}header-call1{% endblock %}
+{% block screen_name %}CALL 1{% endblock %}
+
+{% block content %}
+
+<!-- Compteurs -->
+<div class="compteurs-bar">
+    <div class="compteur compteur-ok">
+        <span class="compteur-val">{{ stats.ok }}</span>
+        <span class="compteur-label">OK</span>
+    </div>
+    <div class="compteur compteur-rappel">
+        <span class="compteur-val">{{ stats.rappels_pending }}</span>
+        <span class="compteur-label">Rappel</span>
+    </div>
+    <div class="compteur compteur-rep">
+        <span class="compteur-val">{{ stats.rep }}</span>
+        <span class="compteur-label">REP</span>
+    </div>
+    <div class="compteur compteur-refus">
+        <span class="compteur-val">{{ stats.refus }}</span>
+        <span class="compteur-label">Refus</span>
+    </div>
+    <div class="compteur compteur-ferme">
+        <span class="compteur-val">{{ stats.ferme }}</span>
+        <span class="compteur-label">Fermé</span>
+    </div>
+    <div class="compteur compteur-wa">
+        <span class="compteur-val">{{ stats.wa }}</span>
+        <span class="compteur-label">WA</span>
+    </div>
+    {% if not campagne %}
+    <div class="compteur compteur-warn">
+        <span class="compteur-label">⚠ Aucune campagne</span>
+    </div>
+    {% endif %}
+    <div class="c1-search-wrap">
+        <input type="text" id="fiche-search" class="c1-search-input"
+               placeholder="🔍 Agence, dirigeant, téléphone..."
+               autocomplete="off" oninput="onFicheSearch()">
+        <div id="fiche-search-drop" class="c1-search-drop hidden"></div>
+    </div>
+    {% if agent.role in ('admin', 'commercial') %}{# 24/10 user : agenda en popup réductible par-dessus Call1 #}
+    <button type="button" onclick="agpAgenda()" class="btn-refresh" title="Voir l'agenda sans quitter la fiche">📅 Agenda</button>
+    <button onclick="window.location.reload()" class="btn-refresh" title="Rafraîchir la session">🔄</button>
+    <button type="button" id="prdv" class="prdv" style="display:none" onclick="prdvOuvrir()" title="Prochain rappel : cliquer pour ouvrir la fiche"></button>
+    {% else %}
+    <button onclick="window.location.reload()" class="btn-refresh" title="Rafraîchir la session">🔄</button>
+    {% endif %}
+    <button type="button" onclick="afmOuvrir()" class="btn-refresh" title="Ajouter une fiche (commerce vu sur Google mais absent du listing)">➕ Fiche</button>
+    <a href="/call2/rappel-list" class="btn-refresh" style="text-decoration:none;display:inline-flex;align-items:center" title="Liste des rappels">🔔 Rappels</a>
+</div>
+
+<!-- Layout 3 colonnes -->
+<style>/* 18/11 user : sur portable on retire le script d appel (colonne de gauche) */
+@media (max-width: 900px){ html,body{max-width:100%;overflow-x:hidden!important;overscroll-behavior-x:none} .c1-col-script{display:none!important} .c1-layout{grid-template-columns:1fr 150px!important}
+ /* 19/11 user : organisation des boutons propre au telephone (version ordi inchangee) */
+ .qual-btns{display:grid!important;grid-template-columns:1fr 1fr;gap:5px;padding:5px 6px}
+ .qual-btns .qbtn{width:100%;min-height:38px;font-size:15px;font-weight:800;margin:0;padding:4px 4px;border-radius:10px;white-space:normal;line-height:1.15}
+ .qual-btns>div[style*="flex"]{grid-column:1 / -1;order:0;min-width:0!important}
+ .qual-btns>div[style*="flex"] .qbtn{min-height:42px}
+ .qual-btns .qbtn-refus{order:1}.qual-btns .qbtn-msg[onclick*="messagerie"]{order:2}.qual-btns .qbtn-rappel{order:3}.qual-btns .qbtn-rdv{order:4}.qual-btns .qbtn-msg[onclick*="ajoute"]{order:5}.qual-btns .qbtn-hors{order:6}.qual-btns .qbtn-visite{order:7}.qual-btns .qbtn-bc{order:8}.qual-btns .qbtn-vendu{order:9;grid-column:1 / -1}
+ #ligne6{display:flex;flex-wrap:nowrap;gap:3px;flex:1 1 100%;order:1;width:100%}#ligne6>*{flex:1 1 0;min-width:0!important;width:auto!important}#ligne6 .btn-refresh,#ligne6 a.btn-refresh,#ligne6 .qbtn{min-height:38px!important;padding:2px 1px!important;margin:0!important;font-size:13px!important;white-space:nowrap;overflow:hidden;text-align:center;justify-content:center}#nav-ps-haut{display:contents}
+ .qual-btns .qbtn-refus,.qual-btns .qbtn-msg[onclick*="messagerie"]{min-height:96px!important;font-size:19px!important} #nav-ps-haut{display:flex;gap:2px;flex:0 0 auto;min-width:0!important} #nav-ps-haut .qbtn{width:63px;min-width:63px;min-height:34px;font-size:20px;padding:2px 0;margin:0}
+ #fiche-rep-bandeau{display:none!important} .fiche-header .fiche-agence{display:none!important} .fiche-body-cols{display:none!important} /* 19/11 user : contact, telephones, notes, envoi lien caches sur portable */
+ .compteurs-bar{flex-wrap:wrap;gap:4px;padding:3px 4px!important;align-items:center}.compteurs-bar .compteur{display:none!important}.compteurs-bar #prdv{order:-1;flex:1 1 100%;max-width:none;width:100%;text-align:center}.compteurs-bar .btn-refresh,.compteurs-bar #ligne-rappels{order:1}.compteurs-bar .btn-refresh{min-height:34px!important;padding:3px 8px!important;font-size:12px!important;white-space:nowrap}.c1-search-wrap{flex:1 1 100%;order:9}.compteurs-bar .btn-refresh{min-height:40px} }</style>
+<style>.c1-layout{height:calc(100vh - 28px - 52px - 70px - var(--mabar,0px))!important}
+@media (min-width:901px){ #moteur-appel{display:none!important}} /* 19/11 user : la barre Appeler ne marche que sur portable, cachee sur ordi */</style>
+<script>/* 19/11 user : la barre d appel fixe en bas masquait les boutons de qualification -> la zone se raccourcit de la hauteur de la barre */
+(function(){function aj(){var b=document.getElementById('moteur-appel');document.documentElement.style.setProperty('--mabar',(b&&b.offsetHeight?b.offsetHeight:0)+'px');}
+window.addEventListener('load',aj);window.addEventListener('resize',aj);setTimeout(aj,300);setTimeout(aj,1500);})();</script>
+<div class="c1-layout">
+
+    <!-- ===== COLONNE GAUCHE : Script ===== -->
+    <div class="c1-col c1-col-script">
+        <div id="script-content">
+            <div class="c1-col-title">Script d'appel</div>
+            <div class="script-text">{{ script | safe if script else '(aucun script configuré)' }}</div>
+        </div>
+        <div id="rappel-panel" class="rappel-panel" style="display:none">
+            <div class="c1-col-title" style="margin-bottom:10px">🔔 Rappel</div>
+            <div class="rappel-motifs">
+                <label class="radio-label"><input type="checkbox" name="motif_rappel" value="Gérant absent"> Gérant absent</label>
+                <label class="radio-label"><input type="checkbox" name="motif_rappel" value="Pas le temps"> Pas le temps</label>
+                <label class="radio-label"><input type="checkbox" name="motif_rappel" value="Rappel demandé" checked> Rappel demandé</label>
+            </div>
+            <textarea id="rappel-motif-detail" class="rappel-motif-detail" rows="4" maxlength="600" placeholder="Motif détaillé (facultatif) : ex. rappeler après 15h, demander Julie, intéressé par la carte, a déjà un site…"></textarea>
+            <div class="rappel-panel-btns" style="margin-bottom:8px">
+                <button class="qbtn qbtn-rappel" onclick="confirmerRappel()">✓ Confirmer</button>
+                <button class="qbtn qbtn-suivante" onclick="toggleRappelPanel()">Annuler</button>
+            </div>
+            <input type="datetime-local" id="rappel-datetime" class="rappel-datetime-input">
+        </div>
+    </div>
+
+    <!-- ===== COLONNE CENTRE : Fiche ou APPEL SUIVANT ===== -->
+    <div class="c1-col c1-col-fiche">
+
+        {% if fiche %}
+        <!-- ─── Verrou countdown ─── -->
+        <div class="verrou-bar" id="verrou-bar">
+            <span>⏱</span>
+            <span id="countdown" class="countdown">{{ '%d:%02d' | format(seconds_remaining // 60, seconds_remaining % 60) }}</span>
+            <span class="verrou-label">restant</span>
+            <span id="autosave-indicator" class="autosave-indicator"></span>
+        </div>
+
+        <!-- ─── En-tête fiche ─── -->
+        <div class="fiche-header">
+            <div class="fiche-agence">{{ fiche.nom_agence }}</div>
+            {# 18/11 user : l activite (ex. salon de manucure) dans le carre vert #}
+            {% if fiche.activite %}<div class="fiche-activite" style="font-size:13px;font-weight:700;color:#fff;opacity:.95;margin:1px 0 3px">{{ activite_label }}</div>{% endif %}
+            {% if fiche.telephone %}<div style="font-size:15px;font-weight:800;color:#fff;margin:1px 0 3px">📞 {{ fiche.telephone }}</div>{% endif %}
+            <div class="fiche-meta-row">
+                <span>{{ fiche.ville or '' }}{% if fiche.code_postal %} {{ fiche.code_postal }}{% endif %}{% if fiche.province %} — {{ fiche.province }}{% endif %}</span>
+                {% if fiche.google_rating %}
+                <span class="rating">★ {{ fiche.google_rating }}/5{% if fiche.review_count %} ({{ fiche.review_count }}){% endif %}</span>
+                {% endif %}
+                {% if fiche.place_id %}
+                <a href="https://www.google.com/search?q={{ ((fiche.nom_agence or "") ~ " " ~ (fiche.ville or "") ~ " avis")|urlencode }}" target="_blank" rel="noopener"
+                   class="btn-voir-avis"
+                   onclick="if(window.innerWidth>=900){window.open(this.href,'gmap','width=520,height=750,left='+(screen.availWidth/2 - 260)+',top=60');return false;}">📋 Lire les avis</a>
+                {% elif fiche.review_link and fiche.review_link[:4]|lower == 'http' %}
+                <a href="{{ fiche.review_link }}" target="_blank" class="btn-voir-avis">📋 Lire les avis</a>
+                {% endif %}
+            </div>
+            <!-- 24/10 user : date + heure des qualifications Rep bien visibles en haut de la fiche -->
+            <div id="fiche-rep-bandeau" style="display:none;margin-top:6px;padding:5px 10px;border-radius:6px;background:#fff4e0;border:1px solid #f0c27a;color:#7a4a00;font-size:13px;font-weight:600"></div>
+            {% if fiche.hellovecard_url %}
+            <div class="fiche-hv-url">
+                <a href="{{ fiche.hellovecard_url | ensure_url }}" target="_blank">{{ fiche.hellovecard_url }}</a>
+            </div>
+            {% endif %}
+        </div>
+
+        <input type="hidden" id="cp-id-hidden" value="{{ fiche.cp_id }}">
+
+        <!-- ─── Corps de la fiche ─── -->
+        <form id="form-fiche">
+            <div class="fiche-body-cols">
+
+                <!-- Sous-col gauche : contact + téléphones -->
+                <div class="fiche-sub-col">
+                    <div class="section-label">Contact</div>
+                    <div class="field-compact">
+                        <label>Nom</label>
+                        <input type="text" name="nom_contact"
+                               value="{{ fiche.nom_contact or '' }}"
+                               placeholder="Nom directeur">
+                    </div>
+                    <div class="field-compact">
+                        <label>Prénom</label>
+                        <input type="text" name="prenom_contact"
+                               value="{{ fiche.prenom_contact or '' }}"
+                               placeholder="Prénom">
+                    </div>
+                    <div class="field-compact">
+                        <label>Fonction</label>
+                        <input type="text" name="fonction_contact"
+                               value="{{ fiche.fonction_contact or '' }}"
+                               placeholder="Directeur / Agent">
+                    </div>
+
+                    <div class="section-label mt-xs">Téléphones profil</div>
+                    <div class="field-compact tel-row">
+                        <label>Fixe</label>
+                        <input type="text" name="profil_tel_fixe"
+                                   value="{{ fiche.profil_tel_fixe or fiche.telephone or '' }}"
+                                   placeholder="Fixe agence">
+                    </div>
+                    <div class="field-compact tel-row">
+                        <label>Fixe 2</label>
+                        <input type="text" name="profil_tel_fixe2"
+                               value="{{ fiche.profil_tel_fixe2 or '' }}"
+                               placeholder="Fixe 2">
+                    </div>
+                    <div class="field-compact tel-row">
+                        <label>Mobile</label>
+                        <input type="text" name="profil_tel_mobile"
+                                   value="{{ fiche.profil_tel_mobile or '' }}"
+                                   placeholder="Mobile">
+                    </div>
+                    <div class="field-compact tel-row">
+                        <label>Mobile 2</label>
+                        <input type="text" name="profil_tel_mobile2"
+                               value="{{ fiche.profil_tel_mobile2 or '' }}"
+                               placeholder="Mobile 2">
+                    </div>
+
+                    <div class="section-label mt-xs">Infos agence</div>
+                    <div class="info-compact">
+                        <span class="info-lbl">Tél</span>
+                        <a href="tel:{{ (fiche.telephone or '') | tel_be }}" class="info-tel">
+                            {{ fiche.telephone or '—' }}
+                        </a>
+                    </div>
+                    <div class="info-compact">
+                        <span class="info-lbl">Email</span>
+                        <input type="email" name="email" class="info-email-input"
+                               value="{{ fiche.email or '' }}"
+                               placeholder="email@agence.be"
+                               oninput="scheduleAutosave()">
+                    </div>
+                    <div class="info-compact">
+                        <span class="info-lbl">Adresse</span>
+                        <span>{{ fiche.adresse or '—' }}</span>
+                    </div>
+                    <div class="info-compact">
+                        <span class="info-lbl">Ville</span>
+                        <span>{{ fiche.ville or '—' }}{% if fiche.code_postal %} ({{ fiche.code_postal }}){% endif %}</span>
+                    </div>
+                </div>
+
+                <!-- Sous-col droite : notes + envoi lien -->
+                <div class="fiche-sub-col">
+                    <div class="section-label">Notes</div>
+                    <textarea name="notes" class="notes-field" rows="5"
+                              placeholder="Notes...">{{ fiche.notes or '' }}</textarea>
+
+                    <!-- 15/11 : dossier démo (préparé via /dossiers) -->
+                    <div id="dossier-demo-panel" style="display:none;margin:8px 0;padding:10px 12px;border:1px solid #9bb7d6;background:#f6faff;border-radius:10px;font-size:13px;line-height:1.5"></div>
+                    <script>
+                    (function(){
+                      fetch('/dossiers/par-prospect/{{ fiche.id }}').then(r=>r.json()).then(d=>{
+                        if(!d.existe) return;
+                        const e = s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+                        const lien=(n,u)=>u?'<a href="'+e(u)+'" target="_blank" rel="noopener">'+e(n)+'</a> ':'';
+                        let h='<b>📁 Dossier démo</b> · site à lui : <b>'+(d.site_perso==='oui'?'oui':d.site_perso==='non'?'non':'?')+'</b><br>';
+                        h+=lien('Son site',d.site_url)+lien('Facebook',d.facebook)+lien('Instagram',d.instagram)+lien('Uber Eats',d.ubereats)+lien('Takeaway',d.takeaway)+lien('Deliveroo',d.deliveroo);
+                        if(d.horaires) h+='<br>🕒 '+e(d.horaires).replace(/\n/g,'<br>');
+                        if(d.notes) h+='<br>📝 '+e(d.notes).replace(/\n/g,'<br>');
+                        const f=d.fichiers||{}; h+='<br><small>Fichiers : logo '+(f.logo||0)+' · carte '+(f.carte||0)+' · images '+(f.image||0)+'</small>';
+                        if(d.slug && /^[a-z0-9-]+$/.test(d.slug)) h+='<br>🍕 Démo : <a href="https://'+d.slug+'.hellopass.be" target="_blank" rel="noopener">'+d.slug+'.hellopass.be</a> · <a href="https://'+d.slug+'.hellopass.be/qrcode.png" target="_blank" rel="noopener">QR / étiquette</a>';
+                        else h+='<br><small style="color:#9b1c1c">Démo pas encore créée.</small>';
+                        const p=document.getElementById('dossier-demo-panel'); p.innerHTML=h; p.style.display='block';
+                      }).catch(()=>{});
+                    })();
+                    </script>
+
+                    <!-- Envoi lien présentation -->
+                    <div class="lien-panel"
+                         data-prospect-id="{{ fiche.id }}"
+                         data-hv-url="{{ fiche.hellovecard_url or '' }}">
+                        <div class="lien-panel-title">📤 Envoi lien présentation</div>
+                        <input type="email" id="lien-email"
+                               value="{{ fiche.email or '' }}"
+                               placeholder="email@agence.be"
+                               class="lien-email-input">
+                        <textarea id="lien-message" class="lien-message" rows="6" placeholder="Message..."></textarea>
+                        <div class="lien-actions">
+                            <button type="button" class="btn-lien-send btn-lien-email" onclick="lienEmail()">✉ SMTP</button>
+                            <button type="button" class="btn-lien-send btn-lien-mailto" onclick="lienMailto()">👤 Client mail</button>
+                            <button type="button" class="btn-lien-send btn-lien-sms" onclick="lienSMS()">💬 SMS</button>
+                            <button type="button" class="btn-lien-send btn-lien-wa" onclick="lienWA()">📱 WA</button>
+                            <button type="button" class="btn-lien-send btn-lien-monsms" onclick="lienMonSMS()">📲 Mon tél</button>
+                            <button type="button" class="btn-lien-send btn-lien-audio" onclick="lienAudioRepondeur()">🎙️ Éloïse</button>
+                            <a href="/static/voicemail_drop/message.mp3" target="_blank" class="btn-lien-send btn-lien-drop" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">📢 Dépôt</a>
+                        </div>
+                        <div id="lien-status" class="lien-status"></div>
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        <!-- ─── Historique ─── -->
+        <div id="historique-section" class="historique-section">
+            <div class="historique-toggle" onclick="toggleHistorique()">
+                <span>📋 Historique<span id="historique-dernier" style="margin-left:10px;text-transform:none;letter-spacing:0;font-size:12px;font-weight:700;color:#1a2233"></span></span>
+                <span id="historique-arrow">▶</span>
+            </div>
+            <div id="historique-body" style="display:none"></div>
+        </div>
+
+        <!-- ─── Boutons de qualification inline ─── -->
+        {% if filtre_restantes is not none %}
+        <div id="compteur-filtre" data-camp="{{ campagne.id if campagne else 0 }}" data-src="{{ source }}" data-rest="{{ filtre_restantes }}" data-cp="{{ fiche.cp_id }}" data-tot="{{ filtre_total }}" data-fixe="{{ 1 if filtre_fixe else 0 }}" style="text-align:center;font-weight:700;font-size:15px;padding:4px 0;color:#185FA5">Reste <span id="cf-rest">{{ filtre_restantes }}</span> / <span id="cf-tot">{{ filtre_total }}</span> à appeler</div>
+        <script>(function(){var e=document.getElementById('compteur-filtre');if(!e)return;var k='cf2_'+e.dataset.camp+'_'+e.dataset.src,t=+e.dataset.tot,m=t,o=null;try{o=JSON.parse(localStorage.getItem(k)||'null');}catch(x){}
+/* 18/11 user : le total garde sa course jusqu a la fin des appels ; nouveau tour seulement si le dernier tour est fini (il restait 1 fiche) */
+if(o&&o.max){if(e.dataset.fixe==='1'){m=Math.max(o.max,t);}else if(o.last<=1&&t>o.last){m=t;}else{m=Math.max(o.max+(t-o.last),t);}}   /* 19/11 file generale : total fixe */   /* 18/11 : une fiche qui quitte le filtre (refus...) fait baisser le total aussi */
+try{localStorage.setItem(k,JSON.stringify({max:m,last:t}));}catch(x){}
+try{localStorage.setItem('cfl_'+e.dataset.camp+'_'+e.dataset.src,e.dataset.cp);}catch(x){}
+document.getElementById('cf-tot').textContent=m;e.style.cursor='pointer';e.title='Cliquer pour corriger le total de depart';e.onclick=function(){var v=parseInt(prompt('Total de depart de ce filtre ?',m),10);if(v>0){try{localStorage.setItem(k,JSON.stringify({max:v,last:t}));}catch(x){}document.getElementById('cf-tot').textContent=v;}};})();</script>
+        {% endif %}
+        {% if fiche.telephone %}
+        {# 18/11 user : moteur d appel depuis le portable : gros bouton Appeler + mode « Enchainer » (l appel part tout seul a chaque fiche si le navigateur l autorise) #}
+        <style>@media (max-height:500px){ #moteur-appel{padding:3px 8px!important}#ma-appel{font-size:15px!important;padding:6px!important}}</style>
+        <div id="moteur-appel" style="position:fixed;left:0;right:0;bottom:0;z-index:9000;padding-bottom:max(8px,env(safe-area-inset-bottom))!important;display:flex;gap:8px;align-items:center;padding:8px 10px;background:#fff;border-top:2px solid #1D9E75;box-shadow:0 -4px 14px rgba(0,0,0,.18)">
+            <a id="ma-appel" href="tel:{{ (fiche.telephone or '') | tel_be }}" style="flex:1;text-align:center;background:#1D9E75;color:#fff;font-weight:800;font-size:18px;padding:12px;border-radius:10px;text-decoration:none">📞 Appeler {{ fiche.telephone }}</a>
+            <label style="display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px;white-space:nowrap"><input type="checkbox" id="ma-enchaine" style="width:20px;height:20px"> Enchaîner</label>
+        </div>
+        <script>(function(){var c=document.getElementById('ma-enchaine'),a=document.getElementById('ma-appel');if(!c||!a)return;var bar=document.getElementById('moteur-appel');if(bar&&bar.parentNode!==document.body){document.body.appendChild(bar);}   /* 18/11 : accroche a la page, reste fixe en bas */
+function place(){var v=window.visualViewport;if(!bar||!v)return;bar.style.bottom='auto';bar.style.right='auto';bar.style.transformOrigin='0 100%';bar.style.width=(v.width*v.scale)+'px';bar.style.transform='scale('+(1/v.scale)+')';bar.style.left=v.offsetLeft+'px';bar.style.top=(v.offsetTop+v.height-bar.offsetHeight)+'px';}   /* 18/11 : colle au bas de l ecran VISIBLE (zoom / page large) */
+if(window.visualViewport){place();window.visualViewport.addEventListener('scroll',place);window.visualViewport.addEventListener('resize',place);}window.addEventListener('scroll',place);window.addEventListener('resize',place);setInterval(place,400);
+var on=false;try{on=localStorage.getItem('ma_enchaine')==='1';}catch(x){}c.checked=on;
+c.onchange=function(){try{localStorage.setItem('ma_enchaine',c.checked?'1':'0');}catch(x){}};
+var cp='{{ fiche.cp_id }}',last=null;try{last=localStorage.getItem('ma_dernier_cp');}catch(x){}
+/* 18/11 : un numero n est compose automatiquement qu une fois (sinon il repart au retour de l appel) ; et seulement dans un filtre choisi */
+a.addEventListener('click',function(){try{localStorage.setItem('ma_dernier_cp',cp);}catch(x){}});
+var qr=false;try{qr=Date.now()-(+localStorage.getItem('ma_qualif_ts')||0)<60000;}catch(x){}
+var ok=on&&last!==cp&&qr;
+/* 18/11 diagnostic : texte gris au-dessus du bouton */
+if(ok){try{localStorage.setItem('ma_dernier_cp',cp);}catch(x){}setTimeout(function(){window.location.href=a.href;},700);}})();</script>
+        <div style="height:70px"></div>
+        {% endif %}
+        {% if fiche_suivante %}{# 19/11 user : apercu de la fiche suivante #}
+        <div id="fiche-suivante-apercu" data-next="{{ apercu_cp_id }}" style="margin:4px 4px 4px;padding:6px 10px;border:1px dashed #185FA5;border-radius:8px;background:#f3f8ff;font-size:13px;line-height:1.35;color:#123">
+            <div>{{ activite_suivante or "—" }}{% if fiche_suivante.ville %} · {{ fiche_suivante.ville }}{% endif %}{% if fiche_suivante.google_rating %} · ⭐ {{ fiche_suivante.google_rating }} ({{ fiche_suivante.review_count or 0 }}){% endif %}{% if fiche_suivante.telephone %} · 📞 …{{ (fiche_suivante.telephone | replace(' ', ''))[-4:] }}{% endif %}</div>
+        </div>
+        {% endif %}
+        <div class="qual-btns">
+            {# 14/10 user : bouton Nrp retiré #}
+            <button class="qbtn qbtn-msg" onclick="qualifier('messagerie')">📬 Rep</button>
+            {# 10/11 user : qualification AJOUTÉ #}
+            <button class="qbtn qbtn-msg" onclick="qualifier('ajoute')">➕ Ajouté</button>
+            <button class="qbtn qbtn-rappel" onclick="toggleRappelPanel()">🔔 Rappel</button>
+            <button class="qbtn qbtn-rdv" onclick="openAgendaModale('rdv')">📅 RDV</button>
+            <button class="qbtn qbtn-visite" onclick="openAgendaModale('visite')">Visite</button>
+            <button class="qbtn qbtn-refus" onclick="qualifierConfirm('pas_interesse','Confirmer le REFUS ?')">✗ Refus</button>
+            <button class="qbtn qbtn-hors" onclick="qualifierConfirm('hors_cible','Confirmer Hors cible ?')">⊘ Hors cible</button>
+            <button class="qbtn qbtn-bc" onclick="qualifierBC()">✅ BON DE COMMANDE</button>
+            <button class="qbtn qbtn-vendu" onclick="qualifierConfirm('vendu','Confirmer VENDU ?')">💰 Vendu</button>
+            {# 20/10 user : flèche coupée en deux : ← fiche précédente | fiche suivante → #}
+            <div style="display:flex;flex:1 1 auto;min-width:180px;gap:2px">
+                <button type="button" id="btn-precedente" class="qbtn qbtn-suivante" style="border-radius:6px 0 0 6px;min-width:0;opacity:.45" onclick="fichePrecedente()" title="Revenir à la fiche précédente" disabled>← Précédente</button>
+                <form id="form-suivante" method="post" action="/call1/suivante" style="display:contents">
+                    <input type="hidden" name="cp_id" value="{{ fiche.cp_id }}">
+                    <input type="hidden" name="source" value="{{ source }}">
+                    <button type="submit" class="qbtn qbtn-suivante" style="border-radius:0 6px 6px 0;min-width:0{% if not suivante_possible %};opacity:.45{% endif %}"{% if not suivante_possible %} disabled title="Fin de la liste"{% endif %}>Suivante →</button>
+                </form>
+            </div>
+            <form id="form-precedente" method="post" action="/call1/precedente" style="display:none">
+                <input type="hidden" name="cp_id" value="{{ fiche.cp_id }}">
+                <input type="hidden" name="cible_id" value="">
+                <input type="hidden" name="source" value="{{ source }}">
+            </form>
+        </div>
+        <script>/* 19/11 user : sur portable, les 6 boutons du haut (agenda, rafraichir, fiche, rappels, precedente, suivante) sur UNE ligne */
+(function(){try{if(window.innerWidth>900)return;var n=document.querySelector('.qual-btns>div[style*="flex"]');var bar=document.querySelector('.compteurs-bar');if(!n||!bar)return;var l=bar.querySelector('a[href="/call2/rappel-list"]');if(!l)return;n.id='nav-ps-haut';n.removeAttribute('style');var ag=bar.querySelector('button[onclick*="agpAgenda"]'),rf=bar.querySelector('button[onclick*="reload"]'),fi=bar.querySelector('button[onclick*="afmOuvrir"]');if(ag)ag.textContent='\uD83D\uDCC5';var bs=n.querySelectorAll('.qbtn');if(bs[0])bs[0].textContent='\u2190';if(bs[1])bs[1].textContent='\u2192';var w=document.createElement('div');w.id='ligne6';bar.insertBefore(w,bar.firstChild);[ag,rf,fi,l,n].forEach(function(e){if(e)w.appendChild(e);});}catch(e){}})();</script>
+
+        {% else %}
+        <!-- ─── État vide ─── -->
+        <div class="appel-suivant-state">
+            {% if campagne %}
+            <div class="appel-suivant-campagne">{{ campagne.nom }}</div>
+            <div class="appel-plus-dispo">📭 Plus de fiche vierge disponible</div>
+            {% else %}
+            <div class="appel-suivant-warn">⚠ Aucune campagne active</div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+    </div>
+
+    <!-- ===== COLONNE DROITE : Campagnes + Rappels ===== -->
+    <div class="c1-col c1-col-nav">
+
+        <!-- Ascenseur campagnes -->
+        {% if mes_campagnes %}
+        <div class="camp-ascenseur">
+            {% for camp in mes_campagnes %}
+            <form method="post" action="/call1/switch-campagne">
+                <input type="hidden" name="campagne_id" value="{{ camp.id }}">
+                <button type="submit" class="camp-btn {% if source == 'campagne' and campagne and campagne.id == camp.id %}camp-btn-active{% endif %}{% if source in ('messagerie','pas_repondu') and campagne and campagne.id == camp.id %} camp-btn-linked{% endif %}">
+                    <span class="camp-btn-nom">{{ camp.nom }}</span>
+                    <span class="camp-btn-count">{{ camp.fiches_dispo }}</span>
+                </button>
+            </form>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+<script>
+/* 18/11 user : l onglet rouvre la fiche ou il s etait arrete */
+function cfReprendre(f){try{var st=f.querySelector('[name=statut]').value,c=({{ campagne.id if campagne else 0 }}),v=localStorage.getItem('cfl_'+c+'_'+st);if(v){var i=document.createElement('input');i.type='hidden';i.name='reprendre';i.value=v;f.appendChild(i);}}catch(x){}return true;}
+</script>
+        <div class="nav-content-area">
+        {% if is_admin %}
+        <!-- Filtres admin -->
+        {% set admin_filters = [
+            ('ajoute',     '➕ AJOUTÉ',       admin_counts.ajoute),
+            ('a_appeler',  '📋 À APPELER',   admin_counts.a_appeler),
+            ('messagerie', '📬 RÉPONDEUR',    messagerie_count),
+            ('pas_repondu','📵 SS RÉPONSE',   admin_counts.pas_repondu),
+            ('rappeler',   '🔔 RAPPELS',      rappels_commun_count),
+            ('rdv_pris',   '📅 RDV',          admin_counts.rdv_pris),
+            ('bc_ok',      '✅ BC OK',         admin_counts.bc_ok),
+            ('vendu',      '💰 VENDU',        admin_counts.vendu),
+        ] %}
+        {% for statut_val, label, count in admin_filters %}
+        <form method="post" action="/call1/prendre-par-statut" onsubmit="return cfReprendre(this)">
+            <input type="hidden" name="statut" value="{{ statut_val }}">
+            <button type="submit" class="nav-vtab{% if source == statut_val or (statut_val == 'rappeler' and source == 'rappels') %} active{% endif %}" style="width:100%;border:none;font-family:inherit;cursor:pointer;margin-bottom:2px;">
+                <span class="nav-vtab-name">{{ label }}</span>
+                <span class="nav-vtab-count">{{ count }}</span>
+            </button>
+        </form>
+        {% endfor %}
+        {% else %}
+        <!-- Boutons agent -->
+        <form method="post" action="/call1/prendre-par-statut" onsubmit="return cfReprendre(this)">
+            <input type="hidden" name="statut" value="ajoute">
+            <button type="submit" class="nav-vtab{% if source == 'ajoute' %} active{% endif %}" style="width:100%;border:none;font-family:inherit;cursor:pointer;margin-bottom:2px;">
+                <span class="nav-vtab-name">➕ AJOUTÉ</span>
+                <span class="nav-vtab-count">{{ ajoute_count }}</span>
+            </button>
+        </form>
+        <form method="post" action="/call1/prendre-messagerie">
+            <button type="submit" class="nav-vtab{% if source == 'messagerie' %} active{% endif %}" style="width:100%;border:none;font-family:inherit;cursor:pointer;margin-bottom:2px;">
+                <span class="nav-vtab-name">📬 RÉPONDEUR</span>
+                <span class="nav-vtab-count">{{ messagerie_count }}</span>
+            </button>
+        </form>
+        <form method="post" action="/call1/prendre-par-statut" onsubmit="return cfReprendre(this)">
+            <input type="hidden" name="statut" value="pas_repondu">
+            <button type="submit" class="nav-vtab{% if source == 'pas_repondu' %} active{% endif %}" style="width:100%;border:none;font-family:inherit;cursor:pointer;margin-bottom:2px;">
+                <span class="nav-vtab-name">📵 SS RÉPONSE</span>
+                <span class="nav-vtab-count">{{ pas_repondu_count }}</span>
+            </button>
+        </form>
+        <form method="post" action="/call1/prendre-par-statut" onsubmit="return cfReprendre(this)">
+            <input type="hidden" name="statut" value="rappeler">
+            <button type="submit" class="nav-vtab{% if source == 'rappels' %} active{% endif %}" style="width:100%;border:none;font-family:inherit;cursor:pointer;">
+                <span class="nav-vtab-name">🔔 RAPPELS</span>
+                <span class="nav-vtab-count">{{ rappels_commun_count }}</span>
+            </button>
+        </form>
+        {% endif %}
+
+        <div class="nav-vtab{% if source == 'mes_rappels' %} active{% endif %}"
+             id="mes-rappels-btn" onclick="toggleMesRappels()" style="cursor:pointer;">
+            <span class="nav-vtab-name">MES RAPPELS</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+                <span class="nav-vtab-count">{{ rappels_nominatifs | length }}</span>
+                <span id="mes-rappels-arrow" style="font-size:11px;font-weight:900;">{% if source == 'mes_rappels' %}▼{% else %}▶{% endif %}</span>
+            </div>
+        </div>
+        <div class="nav-vlist" id="mes-rappels-list"{% if source != 'mes_rappels' %} style="display:none"{% endif %}>
+            {% for r in rappels_nominatifs %}
+            <form method="post" action="/call1/prendre-rappel" class="rappel-item-form">
+                <input type="hidden" name="cp_id" value="{{ r.cp_id }}">
+                <button type="submit" class="nav-vlist-item nav-vlist-btn
+                    {% if r.rappel_at and r.rappel_at < now_iso %}nav-vlist-overdue{% endif %}">
+                    <span class="nav-vlist-nom">{{ r.nom_agence }}</span>
+                    <div class="nav-vlist-meta">
+                        {% if r.prenom_contact or r.nom_contact %}
+                        <span>{{ r.prenom_contact or '' }} {{ r.nom_contact or '' }}</span>
+                        {% endif %}
+                        {% if r.motif_rappel %}
+                        <span class="nav-vlist-motif">{{ r.motif_rappel }}</span>
+                        {% endif %}
+                        {% if r.rappel_at %}
+                        <span class="nav-vlist-date">🔔 {{ r.rappel_at | fmt_date }}</span>
+                        {% endif %}
+                    </div>
+                </button>
+            </form>
+            {% else %}
+            <div class="nav-vlist-empty">Aucun rappel planifié</div>
+            {% endfor %}
+        </div>
+        </div><!-- /nav-content-area -->
+    </div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════
+     MODALE AGENDA (RDV uniquement)
+═══════════════════════════════════════════ -->
+<div id="agenda-overlay" class="modale-overlay" style="display:none" onclick="if(event.target===this)closeAgendaModale()">
+    <div style="background:#fff;border-radius:14px;padding:24px 28px;
+                width:min(96vw,940px);max-height:92vh;overflow-y:auto;
+                box-shadow:0 20px 60px rgba(0,0,0,.35);position:relative;">
+        <h2 id="agenda-modale-title" style="font-size:18px;font-weight:800;margin:0 0 14px;color:#185FA5;">📅 Choisir un créneau RDV</h2>
+
+        <div id="ok-commentaire-wrap" style="margin-bottom:10px;">
+            <label style="font-size:12px;color:#888;display:block;margin-bottom:4px;">Commentaire pour le commercial <span style="color:#ef4444">* obligatoire</span></label>
+            <textarea id="ok-commentaire"
+                      style="width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:6px;
+                             font-size:13px;resize:vertical;box-sizing:border-box;"
+                      placeholder="Ex: Très intéressé, pack Chef + 3 agents..."
+                      rows="2"></textarea>
+        </div>
+
+        <div id="visite-motif-wrap" style="margin-bottom:10px;display:none;">
+            <label style="font-size:12px;color:#888;display:block;margin-bottom:4px;">Motif de la visite (obligatoire)</label>
+            <textarea id="visite-motif"
+                      style="width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:6px;
+                             font-size:13px;resize:vertical;box-sizing:border-box;"
+                      placeholder="Ex: Remise de matériel, formation sur place..."
+                      rows="2"></textarea>
+        </div>
+
+        <div class="agenda-controls" style="display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
+            <select id="commercial-select" class="agenda-commercial-select" onchange="loadAgenda()"
+                    style="font-size:14px;padding:6px 10px;border:1px solid #ccc;border-radius:6px;">
+                <option value="">Chargement...</option>
+            </select>
+            <div class="agenda-week-nav">
+                <button class="agenda-nav-btn" onclick="changeWeek(-7)">◀</button>
+                <span id="agenda-week-label" class="agenda-week-label"></span>
+                <button class="agenda-nav-btn" onclick="changeWeek(7)">▶</button>
+            </div>
+        </div>
+
+        <div id="agenda-grid" style="overflow-x:auto;margin-bottom:12px;">
+            <div class="agenda-loading">Chargement de l'agenda...</div>
+        </div>
+
+        <div id="rdv-selection" class="rdv-selection" style="display:none">
+            <span id="rdv-selection-text"></span>
+            <button class="mbtn-confirm-rdv" id="agenda-confirm-btn" onclick="confirmerRdv()">✓ Confirmer ce RDV</button>
+        </div>
+        <div class="modale-nav">
+            <button class="mbtn-back" onclick="closeAgendaModale()">Annuler</button>
+        </div>
+    </div>
+</div>
+
+<!-- 26/10 user : ajouter à la main une fiche Google absente du scraping (pour appeler / prendre RDV) -->
+<style>
+#afm-fond{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:950;display:none;align-items:flex-start;justify-content:center;overflow-y:auto;padding:4vh 12px}
+#afm{background:#fff;border-radius:10px;max-width:520px;width:100%;padding:18px 20px;box-shadow:0 8px 30px rgba(0,0,0,.35);font-size:14px}
+#afm h3{margin:0 0 4px;font-size:18px;color:#185FA5}
+#afm .afm-aide{color:#666;font-size:12.5px;margin:0 0 12px}
+#afm label{display:block;font-weight:700;margin:9px 0 3px;font-size:13px}
+#afm input,#afm select{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid #ccc;border-radius:6px;font-size:14px}
+#afm .afm-ligne{display:flex;gap:8px}
+#afm .afm-ligne>div{flex:1}
+#afm .afm-ligne>div.afm-cp{flex:0 0 90px}
+#afm-msg{margin-top:10px;font-size:13px}
+#afm-msg .afm-err{color:#b00020;font-weight:700}
+#afm-doublons{display:none;margin-top:10px;background:#fff4e0;border:1px solid #f0c27a;border-radius:6px;padding:8px 10px}
+#afm-doublons div{margin:3px 0}
+#afm-doublons button{margin-left:6px}
+#afm .afm-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
+#afm .afm-btns button,#afm-doublons button{border:0;border-radius:6px;padding:8px 14px;font-weight:700;cursor:pointer;font-size:14px}
+#afm .afm-ok{background:#185FA5;color:#fff}
+#afm .afm-annul{background:#eee;color:#333}
+#afm .afm-forcer{background:#f0c27a;color:#5a3500}
+</style>
+<div id="afm-fond">
+    <form id="afm" onsubmit="afmEnvoyer(event)">
+        <h3>➕ Ajouter une fiche</h3>
+        <p class="afm-aide">Pour un commerce vu sur Google mais absent du listing. Il est ajouté à la campagne choisie et s'ouvre tout de suite (RDV, rappel…).</p>
+        <label for="afm-lien">Lien Google (Maps ou recherche) — facultatif</label>
+        <input type="url" id="afm-lien" name="lien_google" placeholder="Coller le lien de la page Google" oninput="afmLien()">
+        <input type="hidden" id="afm-pid" name="place_id">{# 26/10 : place_id → lien NFC (avis Google) #}
+        <label for="afm-nom">Nom du commerce *</label>
+        <input type="text" id="afm-nom" name="nom_agence" required maxlength="150">
+        <label for="afm-tel">Téléphone *</label>
+        <input type="text" id="afm-tel" name="telephone" required maxlength="40" inputmode="tel">
+        <label for="afm-adr">Adresse</label>
+        <input type="text" id="afm-adr" name="adresse" maxlength="200">
+        <div class="afm-ligne">
+            <div class="afm-cp"><label for="afm-cp">Code postal</label><input type="text" id="afm-cp" name="code_postal" maxlength="10" inputmode="numeric"></div>
+            <div><label for="afm-ville">Ville</label><input type="text" id="afm-ville" name="ville" maxlength="100"></div>
+        </div>
+        <label for="afm-act">Activité</label>
+        <input type="text" id="afm-act" name="activite" maxlength="100" placeholder="Ex. coiffeur, pizzeria…">
+        <div class="afm-ligne">
+            <div><label for="afm-note">Note Google ★</label><input type="text" id="afm-note" name="note" maxlength="4" inputmode="decimal" placeholder="Ex. 4,6"></div>
+            <div><label for="afm-avis">Nb d'avis</label><input type="text" id="afm-avis" name="nb_avis" maxlength="7" inputmode="numeric" placeholder="obligatoire si note"></div>
+        </div>
+        <label for="afm-camp">Campagne</label>
+        <select id="afm-camp" name="campagne_id" required>
+            {% for camp in mes_campagnes %}
+            <option value="{{ camp.id }}" {% if campagne and camp.id == campagne.id %}selected{% endif %}>{{ camp.nom }}</option>
+            {% endfor %}
+        </select>
+        <div id="afm-doublons"></div>
+        <div id="afm-msg"></div>
+        <div class="afm-btns">
+            <button type="button" class="afm-annul" onclick="afmFermer()">Annuler</button>
+            <button type="submit" class="afm-ok" id="afm-ok">Ajouter et ouvrir la fiche</button>
+        </div>
+    </form>
+</div>
+
+{% if agent.role in ('admin', 'commercial') %}
+<!-- 24/10 user : agenda complet (/call2/agenda?embed=1) en fenêtre flottante, réductible pour le garder à l'œil pendant l'appel -->
+<style>
+#agp{position:fixed;z-index:900;background:#fff;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.35);display:none;flex-direction:column;overflow:hidden;border:1px solid #185FA5}
+#agp.agp-grand{top:3vh;left:3vw;width:94vw;height:94vh}
+#agp.agp-petit{right:12px;top:1vh;height:98vh;width:480px;max-width:calc(100vw - 24px)}{# 24/10 user : réduit = toute la hauteur, seule la largeur change #}
+#agp-barre{display:flex;align-items:center;gap:6px;background:#185FA5;color:#fff;padding:5px 8px;font-weight:800;font-size:14px;user-select:none}
+#agp.agp-petit #agp-barre{cursor:move}
+#agp-barre span{flex:1}
+#agp-barre button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:5px;padding:3px 9px;font-size:14px;font-weight:800;cursor:pointer}
+#agp-barre button:hover{background:rgba(255,255,255,.35)}
+#agp iframe{flex:1;width:100%;border:0}
+#agp.agp-glisse iframe{pointer-events:none}
+#agp-bord{display:none;position:absolute;left:0;top:0;bottom:0;width:8px;cursor:ew-resize;background:linear-gradient(90deg,#185FA5 0 3px,transparent 3px);z-index:2}
+#agp.agp-petit #agp-bord{display:block}
+#agp-fond{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:899;display:none}
+/* 26/10 user : prochain RDV à côté du bouton Agenda, clignote de 10 min avant à l'heure pile */
+.prdv{border:2px solid #185FA5;background:#eaf2fb;color:#123;border-radius:8px;padding:4px 10px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;max-width:500px;overflow:hidden;text-overflow:ellipsis}
+.prdv .prdv-comm{font-weight:400;font-style:italic}
+.prdv .prdv-h{background:#185FA5;color:#fff;border-radius:5px;padding:1px 7px;margin-right:6px;font-size:15px;font-weight:900}
+.prdv.prdv-proche{border-color:#d93025;background:#fdecea}
+.prdv.prdv-proche .prdv-h{background:#d93025}
+.prdv.prdv-proche{animation:prdvClignote 1s steps(2,start) infinite}
+@keyframes prdvClignote{50%{background:#fff;border-color:#f6b3ad}}
+</style>
+<div id="agp-fond" onclick="agpTaille('petit')"></div>
+<div id="agp" class="agp-grand">
+    <div id="agp-barre">
+        <span>📅 Agenda</span>
+        <button type="button" onclick="agpRecharger()" title="Recharger l'agenda">⟳</button>
+        <button type="button" id="agp-btn-taille" onclick="agpBasculer()" title="Réduire / agrandir">▁ Réduire</button>
+        <button type="button" onclick="agpFermer()" title="Fermer">✕</button>
+    </div>
+    <div id="agp-bord" title="Tirer pour élargir / rétrécir"></div>
+    <iframe id="agp-frame" title="Agenda"></iframe>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ──────────────────────────────────
+// Countdown verrou
+// ──────────────────────────────────
+let secondsLeft = {{ seconds_remaining }};
+let countdownInterval = null;
+
+function startCountdown() {
+    if (secondsLeft <= 0) return;
+    updateCountdownDisplay();
+    countdownInterval = setInterval(() => {
+        secondsLeft--;
+        updateCountdownDisplay();
+        if (secondsLeft === 120) extendVerrou();
+        if (secondsLeft <= 0) {
+            clearInterval(countdownInterval);
+            handleVerrouExpired();
+        }
+    }, 1000);
+}
+
+function updateCountdownDisplay() {
+    const el = document.getElementById('countdown');
+    if (!el) return;
+    const m = Math.floor(secondsLeft / 60);
+    const s = secondsLeft % 60;
+    el.textContent = `${m}:${s.toString().padStart(2, '0')}`;
+    el.className = 'countdown' + (secondsLeft < 120 ? ' urgent' : '');
+}
+
+async function extendVerrou() {
+    const cpId = document.getElementById('cp-id-hidden')?.value;
+    if (!cpId) return;
+    const fd = new FormData();
+    fd.append('cp_id', cpId);
+    try {
+        const r = await fetch('/call1/api/extend-verrou', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) secondsLeft = d.seconds;
+    } catch(e) {}
+}
+
+function handleVerrouExpired() {
+    const bar = document.getElementById('verrou-bar');
+    if (bar) {
+        bar.style.background = '#c0392b';
+        bar.innerHTML = '⚠ Verrou expiré — Fiche retournée en file commune. Redirection...';
+    }
+    setTimeout(() => { window.location.href = '/call1/prod'; }, 3000);
+}
+
+// ──────────────────────────────────
+// MES RAPPELS toggle
+// ──────────────────────────────────
+function toggleMesRappels() {
+    const list  = document.getElementById('mes-rappels-list');
+    const btn   = document.getElementById('mes-rappels-btn');
+    const arrow = document.getElementById('mes-rappels-arrow');
+    if (!list) return;
+    const open = list.style.display !== 'none';
+    if (open) {
+        list.style.display = 'none';
+        arrow.textContent = '▶';
+        btn.classList.remove('active');
+    } else {
+        // Désactiver tous les autres boutons
+        document.querySelectorAll('.nav-vtab').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.camp-btn').forEach(el => el.classList.remove('camp-btn-active'));
+        list.style.display = '';
+        arrow.textContent = '▼';
+        btn.classList.add('active');
+    }
+}
+
+// Historique
+// ──────────────────────────────────
+let historiqueLoaded = false;
+
+function toggleHistorique() {
+    const body = document.getElementById('historique-body');
+    const arrow = document.getElementById('historique-arrow');
+    if (!body) return;
+    if (body.style.display === 'none') {
+        body.style.display = 'block';
+        if (arrow) arrow.textContent = '▼';
+        if (!historiqueLoaded) loadHistorique();
+    } else {
+        body.style.display = 'none';
+        if (arrow) arrow.textContent = '▶';
+    }
+}
+
+async function loadHistorique() {
+    const cpId = document.getElementById('cp-id-hidden')?.value;
+    if (!cpId) return;
+    const body = document.getElementById('historique-body');
+    try {
+        const r = await fetch(`/call1/api/historique/${cpId}`);
+        const items = await r.json();
+        // 20/10 user : le dernier résultat directement sur la ligne « Historique » (sans ouvrir)
+        const dernier = document.getElementById('historique-dernier');
+        if (dernier && items.length) {
+            const it = items[items.length - 1];   // trié du plus ancien au plus récent
+            const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+            const ic = {messagerie:'📬', pas_repondu:'📵', rappeler:'🔄', rdv_pris:'📅', pas_interesse:'✗', ferme:'🔒', bc_ok:'✅', hors_cible:'⊘', liste_noire:'⛔', vendu:'💰', ajoute:'➕'};
+            const lb = {messagerie:'RÉPONDEUR', pas_repondu:'REP', rappeler:'RAPPEL', rdv_pris:'OK → RDV', pas_interesse:'REFUS', ferme:'FERMÉ', bc_ok:'BC OK', hors_cible:'Hors cible', liste_noire:'Liste noire', vendu:'VENDU', ajoute:'AJOUTÉ'};
+            dernier.innerHTML = `${ic[it.statut] || '•'} ${esc(lb[it.statut] || it.statut)}`
+                + (it.rappel_at ? ` — prévu ${esc(fmtDate(it.rappel_at))}` : '')
+                + ` <span style="font-weight:400;color:#8896b0">· ${esc(fmtDateAppel(it.date_appel))} · ${esc(it.agent_nom)}</span>`;
+        }
+        // 24/10 user : bandeau en haut de fiche = TOUTES les qualifications Rep (répondeur / sans réponse) à la suite,
+        // « Répondeur le 22/10/26 à 19:00 / 23/10/26 à 15:30 / 24/10/26 à 15:00 par Admin John », celle du jour en gras
+        // → on voit d'un coup d'œil si la fiche a déjà eu son tour aujourd'hui. Construit en nœuds texte (pas d'innerHTML).
+        const bandeau = document.getElementById('fiche-rep-bandeau');
+        const reps = items.filter(it => it.statut === 'messagerie' || it.statut === 'pas_repondu');
+        if (bandeau && reps.length) {
+            const court = it => fmtDateAppel(it.date_appel).replace(/^(\d\d\/\d\d\/)\d\d(\d\d)/, '$1$2');
+            const jourBE = d => new Intl.DateTimeFormat('fr-BE', {timeZone: 'Europe/Brussels'}).format(d);
+            const auj = jourBE(new Date());
+            const estAuj = it => {
+                const dt = new Date(String(it.date_appel).replace(' ', 'T') + 'Z');
+                return !isNaN(dt) && jourBE(dt) === auj;
+            };
+            const tous = reps.every(it => it.statut === 'messagerie') ? '📬 Répondeur'
+                       : reps.every(it => it.statut === 'pas_repondu') ? '📵 Sans réponse' : '📬 Rep';
+            const vus = reps.slice(-8);                       // 8 dernières max, les plus anciennes résumées par « … »
+            const memeAgent = vus.every(it => it.agent_nom === vus[0].agent_nom);
+            bandeau.textContent = `${tous} le ` + (reps.length > vus.length ? '… / ' : '');
+            vus.forEach((it, i) => {
+                if (i) bandeau.append(' / ');
+                const t = court(it) + (!memeAgent && it.agent_nom ? ` (${it.agent_nom})` : '');
+                if (estAuj(it)) {
+                    const b = document.createElement('b');
+                    b.style.color = '#b45309';
+                    b.textContent = t;
+                    bandeau.append(b);
+                } else {
+                    bandeau.append(t);
+                }
+            });
+            if (memeAgent && vus[0].agent_nom) bandeau.append(` par ${vus[0].agent_nom}`);
+            bandeau.style.display = 'block';
+        }
+        if (!items.length) {
+            body.innerHTML = '<div class="historique-empty">Aucun appel précédent</div>';
+        } else {
+            const icons = {
+                messagerie: '📬', pas_repondu: '📵', rappeler: '🔄', rdv_pris: '📅',
+                pas_interesse: '✗', ferme: '🔒', bc_ok: '✅',
+                hors_cible: '⊘', liste_noire: '⛔', vendu: '💰', ajoute: '➕'
+            };
+            const labels = {
+                messagerie: 'RÉPONDEUR', pas_repondu: 'REP', rappeler: 'RAPPEL', rdv_pris: 'OK → RDV',
+                pas_interesse: 'REFUS', ferme: 'FERMÉ', bc_ok: 'BC OK',
+                hors_cible: 'Hors cible', liste_noire: 'Liste noire', vendu: 'VENDU', ajoute: 'AJOUTÉ'
+            };
+            // 24/10 (vérificateur) : tout texte venant de la base est échappé avant innerHTML (XSS via commentaire)
+            const escH = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+            body.innerHTML = items.map(it => {
+                const icon = icons[it.statut] || '•';
+                const label = escH(labels[it.statut] || it.statut);
+                const motif = it.motif_rappel ? ` — ${String(it.motif_rappel).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}` : '';
+                const rappel = it.rappel_at ? ` — prévu ${escH(fmtDate(it.rappel_at))}` : '';
+                const comment = it.commentaire_call1 ? `<div class="historique-comment">${escH(it.commentaire_call1)}</div>` : '';
+                return `<div class="historique-item">
+                    <span class="hi-icon">${icon}</span>
+                    <span class="hi-label">${label}${motif}${rappel}</span>
+                    <span class="hi-date">${escH(fmtDateAppel(it.date_appel))}</span>
+                    <span class="hi-agent">${escH(it.agent_nom)}</span>
+                    ${comment}
+                </div>`;
+            }).join('');
+        }
+    } catch(e) {
+        if (body) body.innerHTML = '<div class="historique-empty">Erreur de chargement</div>';
+    }
+    historiqueLoaded = true;
+}
+// 20/10 user : chargé dès l'ouverture de la fiche pour afficher le dernier résultat sur la ligne « Historique »
+loadHistorique();
+
+// 20/10 user : date_appel est enregistrée en UTC (CURRENT_TIMESTAMP de SQLite) → affichage en heure belge.
+// ⚠️ Seulement pour date_appel : rappel_at est saisi en heure belge, il garde fmtDate.
+function fmtDateAppel(val) {
+    if (!val) return '';
+    const dt = new Date(String(val).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(val) ? '' : 'Z'));
+    if (isNaN(dt)) return fmtDate(val);
+    const p = Object.fromEntries(new Intl.DateTimeFormat('fr-BE', {timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit',
+        year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).formatToParts(dt).map(x => [x.type, x.value]));
+    return `${p.day}/${p.month}/${p.year} à ${p.hour}:${p.minute}`;
+}
+
+function fmtDate(val) {
+    if (!val) return '';
+    try {
+        const s = val.replace('T', ' ');
+        const [datePart, timePart] = s.split(' ');
+        const [y, m, d] = datePart.split('-');
+        return timePart ? `${d}/${m}/${y} à ${timePart.slice(0,5)}` : `${d}/${m}/${y}`;
+    } catch(e) { return val; }
+}
+
+// ──────────────────────────────────
+// Boutons de qualification inline
+// ──────────────────────────────────
+window.addEventListener("pageshow", function(){ window._qualEnvoyee = false; });
+/* 19/11 : ecran perime (retour de l appel, onglet restaure) -> on recharge si le serveur est sur une autre fiche */
+(function(){var t0=Date.now();function sync(){var el=document.getElementById('cp-id-hidden');if(!el||document.hidden||Date.now()-t0<3000)return;
+fetch('/call1/api/fiche-courante',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j&&j.cp_id&&String(j.cp_id)!==el.value){window.location.reload();}}).catch(function(){});}
+document.addEventListener('visibilitychange',sync);window.addEventListener('focus',sync);window.addEventListener('pageshow',function(e){if(e.persisted){t0=0;sync();}});})();
+function qualifier(statut) {
+    submitQual(statut);
+}
+
+// 14/10 : confirmation DANS le bouton (1er clic = « ✔ Confirmer ? », 2e clic dans les 4 s = enregistré).
+// Avant : confirm() du navigateur — si Chrome a coché « empêcher cette page d'ouvrir d'autres boîtes de dialogue »,
+// confirm() renvoie false en silence et Refus / Hors cible / Vendu ne faisaient plus RIEN (fiche restée à appeler).
+function qualifierConfirm(statut, msg) {
+    const btn = (window.event && window.event.currentTarget) || null;
+    if (!btn || !btn.classList) { submitQual(statut); return; }
+    if (btn.dataset.arme === '1') { btn.disabled = true; submitQual(statut); return; }
+    btn.dataset.arme = '1';
+    btn.dataset.txt = btn.innerHTML;
+    btn.innerHTML = '✔ Confirmer ?';
+    btn.classList.add('qbtn-arme');
+    setTimeout(() => { if (btn.dataset.arme === '1' && !btn.disabled) { btn.dataset.arme = ''; btn.innerHTML = btn.dataset.txt; btn.classList.remove('qbtn-arme'); } }, 4000);
+}
+
+function qualifierBC() {
+    submitQual('bc_ok');
+}
+
+function toggleRappelPanel() {
+    const panel = document.getElementById('rappel-panel');
+    const script = document.getElementById('script-content');
+    if (!panel) return;
+    const open = panel.style.display === 'none';
+    /* 19/11 user : sur portable le panneau Rappel s ouvre en POPUP (la colonne script n est pas visible) */
+    if (window.innerWidth <= 900) {
+        if (panel.parentNode !== document.body) document.body.appendChild(panel);
+        let bd = document.getElementById('rappel-backdrop');
+        if (!bd) {
+            bd = document.createElement('div');
+            bd.id = 'rappel-backdrop';
+            bd.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9998;display:none';
+            bd.onclick = toggleRappelPanel;
+            document.body.appendChild(bd);
+        }
+        panel.style.cssText = open
+            ? 'display:block;position:fixed;left:8px;right:8px;top:8px;max-height:calc(100vh - 16px);overflow-y:auto;z-index:9999;background:#fff;color:#111;border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.5)'
+            : 'display:none';
+        bd.style.display = open ? 'block' : 'none';
+        return;
+    }
+    panel.style.display = open ? 'block' : 'none';
+    if (script) script.style.display = open ? 'none' : 'block';
+}
+
+
+let agendaModaleMode = 'rdv';
+
+function openAgendaModale(mode = 'rdv') {
+    agendaModaleMode = mode;
+    const isVisite = mode === 'visite';
+    document.getElementById('agenda-modale-title').textContent =
+        isVisite ? '📅 Choisir un créneau — Visite' : '📅 Choisir un créneau RDV';
+    document.getElementById('ok-commentaire-wrap').style.display = isVisite ? 'none' : 'block';
+    document.getElementById('visite-motif-wrap').style.display = isVisite ? 'block' : 'none';
+    document.getElementById('visite-motif').value = '';
+    const btn = document.getElementById('agenda-confirm-btn');
+    btn.textContent = isVisite ? '✓ Confirmer cette visite' : '✓ Confirmer ce RDV';
+    document.getElementById('agenda-overlay').style.display = 'flex';
+    initAgenda();
+}
+
+function closeAgendaModale() {
+    document.getElementById('agenda-overlay').style.display = 'none';
+}
+
+// 10/11 user : après RDV / visite, on reste dans le filtre en cours (sinon file générale)
+function allerFichePoolFiltre() {
+    const src = '{{ source }}';
+    if (['messagerie','pas_repondu','ajoute','a_appeler','rdv_pris','bc_ok','vendu'].includes(src)) {
+        const f = document.createElement('form');
+        f.method = 'post'; f.action = '/call1/prendre-par-statut';
+        const i = document.createElement('input');
+        i.type = 'hidden'; i.name = 'statut'; i.value = src;
+        f.appendChild(i); document.body.appendChild(f); f.submit();
+    } else {
+        window.location.href = '/call1/prod';
+    }
+}
+
+function submitQual(statut, extra = {}) {
+    const cpId = document.getElementById('cp-id-hidden')?.value;
+    if (!cpId) return;
+    if (window._qualEnvoyee) return;   // 19/11 : un seul envoi par fiche (double clic / double envoi = verrous empiles)
+    window._qualEnvoyee = true;
+    setTimeout(function(){ window._qualEnvoyee = false; }, 4000);   // 19/11 : le verrou se libere seul (sinon une qualif interrompue bloquait tous les clics suivants)
+    try { localStorage.setItem('ma_qualif_ts', Date.now()); } catch (e) {}   // 18/11 : l appel auto ne part que juste apres une qualification
+
+    const form = document.createElement('form');
+    form.method = 'post';
+    form.action = '/call1/qualifier';
+
+    function add(name, value) {
+        const inp = document.createElement('input');
+        inp.type = 'hidden';
+        inp.name = name;
+        inp.value = value || '';
+        form.appendChild(inp);
+    }
+
+    add('cp_id', cpId);
+    add('statut', statut);
+    add('next_cp', (document.getElementById('fiche-suivante-apercu')||{dataset:{}}).dataset.next || '0');   // 19/11 : la fiche annoncee par l apercu
+    add('source', '{{ source }}');   // 10/11 : reste dans le filtre en cours
+
+    const ficheForm = document.getElementById('form-fiche');
+    if (ficheForm) {
+        ['email','nom_contact','prenom_contact','fonction_contact',
+         'profil_tel_fixe','profil_tel_fixe2','profil_tel_mobile','profil_tel_mobile2','notes']
+        .forEach(name => {
+            const el = ficheForm.querySelector(`[name="${name}"]`);
+            if (el) add(name, el.value);
+        });
+    }
+
+    Object.entries(extra).forEach(([k, v]) => add(k, v));
+
+    // 18/11 user : « Enchainer » → on enregistre, on lit la fiche suivante et on lance son appel DEPUIS le toucher du bouton (le navigateur du portable refuse un appel lance tout seul)
+    let enchaine = false;
+    try { enchaine = localStorage.getItem('ma_enchaine') === '1'; } catch (e) {}
+    if (false && enchaine && FILTRE_SRC) {   // 18/11 desactive : l appel part a l ouverture de la fiche
+        const body = new URLSearchParams();
+        form.querySelectorAll('input').forEach(i => body.append(i.name, i.value));
+        fetch(form.action, {method: 'POST', body, credentials: 'same-origin'})
+            .then(r => r.text().then(t => ({url: r.url, html: t})))
+            .then(r => {
+                const doc = new DOMParser().parseFromString(r.html, 'text/html');
+                const lien = doc.getElementById('ma-appel');
+                const cpn = doc.getElementById('compteur-filtre');
+                if (!lien || !lien.getAttribute('href')) { window.location.href = r.url; return; }
+                try { if (cpn) localStorage.setItem('ma_dernier_cp', cpn.dataset.cp); } catch (e) {}
+                window.location.href = lien.getAttribute('href');
+                setTimeout(() => { window.location.href = r.url; }, 500);
+            })
+            .catch(() => { document.body.appendChild(form); form.submit(); });
+        return;
+    }
+
+    document.body.appendChild(form);
+    form.submit();
+}
+
+function confirmerRappel() {
+    const motifs = [...document.querySelectorAll('input[name="motif_rappel"]:checked')].map(el => el.value);
+    const detail = (document.getElementById('rappel-motif-detail').value || '').trim();
+    const datetimeEl = document.getElementById('rappel-datetime');
+    if (!motifs.length && !detail) { alert('Choisissez au moins un motif ou écrivez-le'); return; }
+    if (!datetimeEl.value) { alert('Choisissez une date de rappel'); return; }
+    submitQual('rappeler', {
+        motif_rappel: [motifs.join(', '), detail].filter(Boolean).join(' — '),
+        rappel_at: datetimeEl.value,
+    });
+}
+
+// ──────────────────────────────────
+// Agenda commercial
+// ──────────────────────────────────
+let agendaDate = new Date().toISOString().split('T')[0];
+let selectedSlotDate = null;
+let selectedSlotHeure = null;
+const JOURS = ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+
+function goToAgenda() {
+    openAgendaModale();
+}
+
+// 05/11 (vérificateur 24/10) : échappement HTML de tout texte venant de la base avant innerHTML / attribut
+function escT(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+async function initAgenda() {
+    const sel = document.getElementById('commercial-select');
+    try {
+        const r = await fetch('/call1/api/commerciaux');
+        const commerciaux = await r.json();
+        if (!commerciaux.length) {
+            sel.innerHTML = '<option value="">Aucun commercial disponible</option>';
+            return;
+        }
+        sel.innerHTML = commerciaux.map(c =>
+            `<option value="${escT(c.id)}">${escT(c.prenom)} ${escT(c.nom)}</option>`
+        ).join('');
+        loadAgenda();
+    } catch(e) {
+        sel.innerHTML = '<option value="">Erreur de chargement</option>';
+    }
+}
+
+async function loadAgenda() {
+    const sel = document.getElementById('commercial-select');
+    const commercialId = sel?.value;
+    if (!commercialId) return;
+
+    document.getElementById('agenda-grid').innerHTML =
+        '<div class="agenda-loading">Chargement...</div>';
+    selectedSlotDate = null;
+    selectedSlotHeure = null;
+    document.getElementById('rdv-selection').style.display = 'none';
+
+    try {
+        const r = await fetch(`/call1/api/agenda?commercial_id=${commercialId}&date=${agendaDate}`);
+        const data = await r.json();
+
+        // Week label
+        const d0 = new Date(data.semaine_debut + 'T12:00:00');
+        const d6 = new Date(data.semaine_fin + 'T12:00:00');
+        document.getElementById('agenda-week-label').textContent =
+            `${d0.getDate()}/${d0.getMonth()+1} — ${d6.getDate()}/${d6.getMonth()+1}/${d6.getFullYear()}`;
+
+        // Build table
+        const thStyle = 'style="min-width:90px;padding:10px 6px;font-size:13px;font-weight:700;text-align:center;background:#f4f8ff;border:1px solid #dde;color:#444;"';
+        const heureStyle = 'style="padding:10px 12px;font-size:13px;font-weight:700;color:#888;white-space:nowrap;border:1px solid #dde;background:#fafafa;"';
+        const slotBase = 'style="min-width:90px;padding:12px 6px;text-align:center;font-size:18px;font-weight:700;border:1px solid #dde;cursor:pointer;"';
+        const slotOff  = 'style="min-width:90px;padding:12px 6px;text-align:center;font-size:16px;border:1px solid #dde;background:#f5f5f5;color:#ccc;"';
+
+        const today = new Date().toISOString().split('T')[0];
+        let html = `<table style="border-collapse:collapse;width:100%;"><thead><tr><th style="min-width:60px;border:1px solid #dde;background:#f4f8ff;"></th>`;
+        data.dates.forEach((d, i) => {
+            const dt = new Date(d + 'T12:00:00');
+            const isToday = d === today;
+            const bg = isToday ? 'background:#e8f5e9;' : '';
+            html += `<th ${thStyle.replace('"', `" `)} style="min-width:90px;padding:10px 6px;font-size:13px;font-weight:700;text-align:center;border:1px solid #dde;color:#444;${bg}">${JOURS[i]}<br><small style="font-weight:400">${dt.getDate()}/${dt.getMonth()+1}</small></th>`;
+        });
+        html += '</tr></thead><tbody>';
+
+        data.heures.forEach(h => {
+            html += `<tr><td ${heureStyle}>${h}</td>`;
+            data.dates.forEach(d => {
+                const slot = data.grid[d][h];
+                const isPast = d < today;
+                if (isPast) {
+                    html += `<td ${slotOff}>—</td>`;
+                } else if (slot.libre) {
+                    html += `<td ${slotBase} class="agenda-slot-popup libre"
+                        style="min-width:90px;padding:12px 6px;text-align:center;font-size:20px;font-weight:700;border:1px solid #dde;cursor:pointer;background:#e8f5e9;color:#27ae60;"
+                        onclick="selectSlot('${d}','${h}',this)">✓</td>`;
+                } else if (slot.visite) {
+                    const visite = slot.visite;
+                    const tip = (visite.nom_agence || 'Visite') + (visite.motif ? ' — ' + visite.motif : '');
+                    html += `<td style="min-width:90px;padding:6px 4px;text-align:center;border:1px solid #dde;background:#e3eef8;color:#185FA5;font-size:13px;font-weight:700;" title="${escT(tip)}">📍</td>`;
+                } else {
+                    const rdv = slot.rdv || {};
+                    const tip = rdv.nom_agence || 'Occupé';
+                    const call1 = rdv.call1_nom ? `<div style="font-size:9px;opacity:.85;margin-top:2px;">${escT(rdv.call1_nom)}</div>` : '';
+                    html += `<td style="min-width:90px;padding:6px 4px;text-align:center;border:1px solid #dde;background:#c0d4ee;color:#1a3a5c;font-size:13px;font-weight:700;" title="${escT(tip)}">✗${call1}</td>`;
+                }
+            });
+            html += '</tr>';
+        });
+        html += '</tbody></table>';
+        document.getElementById('agenda-grid').innerHTML = html;
+
+    } catch(e) {
+        document.getElementById('agenda-grid').innerHTML =
+            '<div class="agenda-loading">Erreur de chargement</div>';
+    }
+}
+
+function changeWeek(days) {
+    const d = new Date(agendaDate + 'T12:00:00');
+    d.setDate(d.getDate() + days);
+    agendaDate = d.toISOString().split('T')[0];
+    loadAgenda();
+}
+
+function selectSlot(date, heure, el) {
+    document.querySelectorAll('.agenda-slot-popup.libre')
+            .forEach(e => {
+                e.style.background = '#e8f5e9';
+                e.style.color = '#27ae60';
+                e.style.outline = '';
+            });
+    el.style.background = '#1D9E75';
+    el.style.color = '#fff';
+    el.style.outline = '3px solid #0d6e4a';
+    selectedSlotDate = date;
+    selectedSlotHeure = heure;
+
+    const dt = new Date(date + 'T12:00:00');
+    const label = `${JOURS[dt.getDay()-1 < 0 ? 6 : dt.getDay()-1]} ${dt.getDate()}/${dt.getMonth()+1} à ${heure}`;
+    document.getElementById('rdv-selection-text').textContent = `📅 ${label}`;
+    document.getElementById('rdv-selection').style.display = 'flex';
+}
+
+async function confirmerRdv() {
+    if (!selectedSlotDate || !selectedSlotHeure) {
+        alert('Sélectionnez un créneau');
+        return;
+    }
+    const isVisite = agendaModaleMode === 'visite';
+    const cpId = document.getElementById('cp-id-hidden')?.value;
+    const commercialId = document.getElementById('commercial-select').value;
+
+    const fd = new FormData();
+    fd.append('cp_id', cpId);
+    fd.append('commercial_id', commercialId);
+
+    if (isVisite) {
+        const motif = document.getElementById('visite-motif').value.trim();
+        if (!motif) { alert('Le motif de la visite est obligatoire'); return; }
+        fd.append('date_visite', selectedSlotDate);
+        fd.append('heure_visite', selectedSlotHeure);
+        fd.append('motif', motif);
+    } else {
+        const commentaire = document.getElementById('ok-commentaire').value.trim();
+        if (!commentaire) { alert('Le commentaire pour le commercial est obligatoire'); document.getElementById('ok-commentaire').focus(); return; }
+        fd.append('date_rdv', selectedSlotDate);
+        fd.append('heure_rdv', selectedSlotHeure);
+        fd.append('commentaire_call1', commentaire);
+    }
+
+    const ficheForm = document.getElementById('form-fiche');
+    if (ficheForm) {
+        ['email','nom_contact','prenom_contact','fonction_contact',
+         'profil_tel_fixe','profil_tel_fixe2','profil_tel_mobile','profil_tel_mobile2','notes']
+        .forEach(name => {
+            const el = ficheForm.querySelector(`[name="${name}"]`);
+            if (el) fd.append(name, el.value);
+        });
+    }
+
+    const btn = document.getElementById('agenda-confirm-btn');
+    const defaultLabel = isVisite ? '✓ Confirmer cette visite' : '✓ Confirmer ce RDV';
+    if (btn) { btn.disabled = true; btn.textContent = 'Confirmation...'; }
+
+    try {
+        const url = isVisite ? '/call1/prendre-visite' : '/call1/prendre-rdv';
+        const r = await fetch(url, {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) {
+            closeAgendaModale();
+            try { localStorage.setItem(ma_qualif_ts, Date.now()); } catch (e) {}   // 19/11 : apres un RDV/visite aussi, l appel auto de la fiche suivante
+            allerFichePoolFiltre();
+        } else {
+            alert(d.msg || 'Erreur');
+            if (btn) { btn.disabled = false; btn.textContent = defaultLabel; }
+        }
+    } catch(e) {
+        alert('Erreur réseau');
+        if (btn) { btn.disabled = false; btn.textContent = defaultLabel; }
+    }
+}
+
+// ──────────────────────────────────
+// Autosave
+// ──────────────────────────────────
+let autosaveTimer = null;
+const autosaveIndicator = document.getElementById('autosave-indicator');
+
+function scheduleAutosave() {
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(doAutosave, 1500);
+}
+
+// Suivante : sauvegarde forcée avant de quitter la fiche
+document.getElementById('form-suivante')?.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    clearTimeout(autosaveTimer);
+    await doAutosave();
+    this.submit();
+});
+
+// 20/10 user : historique des fiches vues dans cet onglet → flèche ← « fiche précédente »
+// 10/11 user : un historique PAR FILTRE (onglet) et par campagne → ← / Suivante restent dans le filtre en cours
+const FILTRE_SRC = ['messagerie','pas_repondu','ajoute','a_appeler','rdv_pris','bc_ok','vendu'].includes('{{ source }}');
+const HIST_KEY = 'call1_hist|{{ source or "campagne" }}|{{ campagne.id if campagne else 0 }}';
+(function () {
+    const cur = document.querySelector('#form-suivante input[name=cp_id]')?.value;
+    if (!cur) return;
+    let h = [];
+    try { h = JSON.parse(sessionStorage.getItem(HIST_KEY) || '[]'); } catch (e) {}
+    if (h[h.length - 1] !== cur) h.push(cur);
+    const refusee = new URLSearchParams(location.search).get('precedente') === 'occupee';
+    if (refusee) {
+        h.splice(h.length - 2, 1);             // la fiche indisponible sort de l'historique → ← remonte plus loin
+        history.replaceState(null, '', location.pathname + location.search.replace(/&precedente=occupee/, ''));   // pas de nouvelle alerte au F5
+    }
+    h = h.slice(-50);
+    try { sessionStorage.setItem(HIST_KEY, JSON.stringify(h)); } catch (e) {}
+    const b = document.getElementById('btn-precedente');
+    // 10/11 : en filtre, « précédente » = fiche d'avant dans la liste du filtre (calculé par le serveur), pas l'historique
+    const dispo = FILTRE_SRC ? {{ 'true' if precedente_possible else 'false' }} : h.length > 1;
+    if (b && dispo) { b.disabled = false; b.style.opacity = 1; }
+    if (refusee) alert("La fiche précédente n'est plus disponible (ouverte par un autre agent ou campagne fermée).");
+})();
+
+async function fichePrecedente() {
+    if (FILTRE_SRC) {
+        clearTimeout(autosaveTimer);
+        await doAutosave();
+        const f0 = document.getElementById('form-precedente');
+        f0.querySelector('[name=cible_id]').value = 0;
+        f0.submit();
+        return;
+    }
+    let h = [];
+    try { h = JSON.parse(sessionStorage.getItem(HIST_KEY) || '[]'); } catch (e) {}
+    if (h.length < 2) return;
+    h.pop();                                   // la fiche actuelle
+    const cible = h[h.length - 1];
+    try { sessionStorage.setItem(HIST_KEY, JSON.stringify(h)); } catch (e) {}
+    clearTimeout(autosaveTimer);
+    await doAutosave();                        // comme Suivante : rien de perdu sur la fiche quittée
+    const f = document.getElementById('form-precedente');
+    f.querySelector('[name=cible_id]').value = cible;
+    f.submit();
+}
+
+async function doAutosave() {
+    const cpId = document.getElementById('cp-id-hidden')?.value;
+    if (!cpId) return;
+    const form = document.getElementById('form-fiche');
+    if (!form) return;
+    const fd = new FormData(form);
+    fd.append('cp_id', cpId);
+    try {
+        const r = await fetch('/call1/autosave', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok && autosaveIndicator) {
+            autosaveIndicator.textContent = '✓ sauvegardé';
+            autosaveIndicator.style.opacity = '1';
+            setTimeout(() => { autosaveIndicator.style.opacity = '0'; }, 2000);
+        }
+    } catch(e) {}
+}
+
+// ──────────────────────────────────
+// Envoi lien
+// ──────────────────────────────────
+async function lienEmail() {
+    const panel = document.querySelector('.lien-panel');
+    const prospectId = panel?.dataset.prospectId;
+    if (!prospectId) return;
+    const emailTo = document.getElementById('lien-email').value;
+    const message = document.getElementById('lien-message').value;
+    const status = document.getElementById('lien-status');
+    status.textContent = 'Envoi...'; status.className = 'lien-status';
+    const fd = new FormData();
+    fd.append('prospect_id', prospectId);
+    if (emailTo) fd.append('email_to', emailTo);
+    if (message) fd.append('message', message);
+    try {
+        const r = await fetch('/call1/envoyer-lien', {method:'POST', body:fd});
+        const d = await r.json();
+        status.textContent = d.msg;
+        status.className = 'lien-status ' + (d.ok ? 'ok' : 'err');
+    } catch(e) { status.textContent = 'Erreur réseau'; status.className = 'lien-status err'; }
+}
+
+
+function lienMailto() {
+    const emailTo = document.getElementById('lien-email').value;
+    const message = document.getElementById('lien-message').value;
+    const subject = encodeURIComponent('Votre carte de visite digitale HelloVecard');
+    const body = encodeURIComponent(message);
+    window.location.href = `mailto:${emailTo}?subject=${subject}&body=${body}`;
+}
+
+async function lienSMS() {
+    const panel = document.querySelector('.lien-panel');
+    const prospectId = panel?.dataset.prospectId;
+    if (!prospectId) return;
+    const ficheForm = document.getElementById('form-fiche');
+    const mobile = ficheForm?.querySelector('[name="profil_tel_mobile"]')?.value
+                || ficheForm?.querySelector('[name="profil_tel_fixe"]')?.value || '';
+    const message = document.getElementById('lien-message').value;
+    const status = document.getElementById('lien-status');
+    if (!mobile) { status.textContent = 'Aucun numéro mobile disponible'; status.className = 'lien-status err'; return; }
+    status.textContent = 'Envoi SMS...'; status.className = 'lien-status';
+    const fd = new FormData();
+    fd.append('prospect_id', prospectId);
+    fd.append('tel_to', mobile);
+    if (message) fd.append('message', message);
+    try {
+        const r = await fetch('/call1/envoyer-sms', {method:'POST', body:fd});
+        const d = await r.json();
+        status.textContent = d.msg;
+        status.className = 'lien-status ' + (d.ok ? 'ok' : 'err');
+    } catch(e) { status.textContent = 'Erreur réseau'; status.className = 'lien-status err'; }
+}
+
+function lienWA() {
+    const ficheForm = document.getElementById('form-fiche');
+    let mobile = ficheForm?.querySelector('[name="profil_tel_mobile"]')?.value
+              || ficheForm?.querySelector('[name="profil_tel_fixe"]')?.value || '';
+    mobile = mobile.replace(/[\s\-\.\(\)]/g, '');
+    if (mobile.startsWith('0')) mobile = '32' + mobile.slice(1);
+    if (mobile.startsWith('+')) mobile = mobile.slice(1);
+    const text = encodeURIComponent(document.getElementById('lien-message').value);
+    window.open(`https://web.whatsapp.com/send?phone=${mobile}&text=${text}`, 'whatsapp_biz');
+}
+
+function lienMonSMS() {
+    const ficheForm = document.getElementById('form-fiche');
+    let mobile = ficheForm?.querySelector('[name="profil_tel_mobile"]')?.value
+              || ficheForm?.querySelector('[name="profil_tel_fixe"]')?.value || '';
+    mobile = mobile.replace(/[\s\-\.\(\)]/g, '');
+    if (mobile.startsWith('0')) mobile = '+32' + mobile.slice(1);
+    else if (!mobile.startsWith('+')) mobile = '+' + mobile;
+    const text = encodeURIComponent(document.getElementById('lien-message').value);
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    const sep = isIOS ? '&' : '?';
+    window.location.href = `sms:${mobile}${sep}body=${text}`;
+}
+
+function lienAudioRepondeur() {
+    const panel = document.querySelector('.lien-panel');
+    const prospectId = panel?.dataset.prospectId;
+    const cpId = document.getElementById('cp-id-hidden')?.value;
+    if (!prospectId || !cpId) return;
+    const ficheForm = document.getElementById('form-fiche');
+    const tel = ficheForm?.querySelector('[name="profil_tel_mobile"]')?.value
+             || ficheForm?.querySelector('[name="profil_tel_fixe"]')?.value || '';
+    if (!tel) { alert('Aucun numéro disponible pour ce prospect'); return; }
+    if (!confirm('Envoyer le message vocal Éloïse sur le répondeur de ce numéro, et passer à la fiche suivante ?')) return;
+
+    const src = document.querySelector('input[name="source"]')?.value || '';
+    const form = document.createElement('form');
+    form.method = 'post';
+    form.action = '/call1/envoyer-audio-repondeur';
+    function add(name, value) {
+        const inp = document.createElement('input');
+        inp.type = 'hidden'; inp.name = name; inp.value = value || '';
+        form.appendChild(inp);
+    }
+    add('cp_id', cpId);
+    add('prospect_id', prospectId);
+    add('tel_to', tel);
+    add('source', src);
+    document.body.appendChild(form);
+    form.submit();
+}
+
+// ──────────────────────────────────
+// Recherche globale
+// ──────────────────────────────────
+let ficheSearchTimer = null;
+
+function onFicheSearch() {
+    clearTimeout(ficheSearchTimer);
+    const q = document.getElementById('fiche-search').value.trim();
+    const drop = document.getElementById('fiche-search-drop');
+    if (q.length < 2) { drop.classList.add('hidden'); drop.innerHTML = ''; return; }
+    ficheSearchTimer = setTimeout(() => doFicheSearch(q), 300);
+}
+
+async function doFicheSearch(q) {
+    const drop = document.getElementById('fiche-search-drop');
+    try {
+        const r = await fetch('/call1/search?q=' + encodeURIComponent(q));
+        const items = await r.json();
+        const labels = {
+            rdv_pris:'RDV', rappeler:'Rappel', bc_ok:'BC OK',
+            a_appeler:'À appeler', pas_repondu:'REP', messagerie:'Messagerie',
+            pas_interesse:'Refus', hors_cible:'Hors cible', ferme:'Fermé', vendu:'Vendu', ajoute:'Ajouté'
+        };
+        if (!items.length) {
+            drop.innerHTML = '<div class="c1-search-noresult">Aucun résultat</div>';
+        } else {
+            drop.innerHTML = items.map(it => {
+                const contact = [it.prenom_contact, it.nom_contact].filter(Boolean).join(' ');
+                const tel = it.profil_tel_fixe || it.telephone || '';
+                const meta = [contact, tel].filter(Boolean).join(' · ');
+                const lbl = labels[it.statut_actuel] || it.statut_actuel || '';
+                return `<a href="#" onclick="prendreRappelSiDispo(${Number(it.cp_id) || 0}); return false;"
+                    class="c1-search-item">
+                    <span class="c1-search-agence">${escT(it.nom_agence)}</span>
+                    <span class="c1-search-statut">${escT(lbl)}</span>
+                    ${meta ? `<span class="c1-search-meta">${escT(meta)}</span>` : ''}
+                </a>`;
+            }).join('');
+        }
+        drop.classList.remove('hidden');
+    } catch(e) {}
+}
+
+function prendreRappelSiDispo(cpId) {
+    const form = document.createElement('form');
+    form.method = 'post';
+    form.action = '/call1/prendre-rappel';
+    const inp = document.createElement('input');
+    inp.type = 'hidden'; inp.name = 'cp_id'; inp.value = cpId;
+    form.appendChild(inp);
+    document.body.appendChild(form);
+    form.submit();
+}
+
+document.addEventListener('click', e => {
+    const inp = document.getElementById('fiche-search');
+    const drop = document.getElementById('fiche-search-drop');
+    if (inp && drop && !inp.contains(e.target) && !drop.contains(e.target)) {
+        drop.classList.add('hidden');
+    }
+});
+
+// ──────────────────────────────────
+// Init
+// ──────────────────────────────────
+const CAMPAGNE_ID_ACTUELLE = {{ campagne.id if campagne else 'null' }};
+
+function prefillMessageEloiseRelance() {
+    if (CAMPAGNE_ID_ACTUELLE !== 88) return;
+    const msgEl = document.getElementById('lien-message');
+    if (!msgEl) return;
+    const ficheForm = document.getElementById('form-fiche');
+    let mobile = ficheForm?.querySelector('[name="profil_tel_mobile"]')?.value
+              || ficheForm?.querySelector('[name="profil_tel_fixe"]')?.value || '';
+    mobile = mobile.replace(/[\s\-\.\(\)]/g, '');
+    if (mobile.startsWith('0')) mobile = '32' + mobile.slice(1);
+    if (mobile.startsWith('+')) mobile = mobile.slice(1);
+    const lien = mobile ? ('https://eloise.one/offre50/' + mobile) : 'https://eloise.one/';
+    msgEl.value = "8,50€/mois, sans changer votre voix, Éloïse envoie votre lien de réservation sur vos appels en absence. Offre : prix bloqué 3 ans pour les 50 premiers de ce mois, sans engagement. Plus d'infos : " + lien;
+}
+
+// 15/11 user : texte WhatsApp de la campagne 102 (pizzerias Hainaut, après le OUI à l'appel)
+function prefillMessagePizzerias() {
+    if (CAMPAGNE_ID_ACTUELLE !== 102) return;
+    const msgEl = document.getElementById('lien-message');
+    if (!msgEl) return;
+    msgEl.value = "Bonjour, c'est John de Hellostar.\n"
+      + "Suite à notre appel, vous pouvez profiter de 2 mois d'essai offerts, sans aucun engagement.\n"
+      + "Comme promis, voici un aperçu de vos 500 étiquettes personnalisées.\n"
+      + "Vos clients scannent le QR code (testez-le !) et accèdent directement à votre site ainsi qu'à votre programme de fidélité.\n"
+      + "Pour obtenir vos 500 étiquettes et commencer à vendre en ligne depuis votre propre site, il vous suffit de répondre à ce message en indiquant votre adresse de réception.\n"
+      + "À bientôt,\nJohn";
+}
+
+window.addEventListener('pageshow', () => {
+    prefillMessageEloiseRelance();
+    prefillMessagePizzerias();
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    startCountdown();
+    prefillMessageEloiseRelance();
+    prefillMessagePizzerias();
+
+    const ficheForm = document.getElementById('form-fiche');
+    if (ficheForm) {
+        ficheForm.querySelectorAll('input, textarea, select').forEach(el => {
+            el.addEventListener('input', scheduleAutosave);
+            el.addEventListener('change', scheduleAutosave);
+        });
+    }
+});
+function ctcOk(){
+  var agent=document.getElementById('ctc-agent').value.trim();
+  if(!agent){alert('Entrez votre numero');return;}
+  localStorage.setItem('ctc_agent',agent);ctcAnn();
+  fetch('/asterisk/call',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prospect_tel:ctcTel,agent_tel:agent})})
+  .then(function(r){return r.json();}).then(function(d){
+    var el=document.createElement('div');
+    el.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:10px 20px;border-radius:8px;color:#fff;z-index:9999;font-weight:600;background:'+(d.ok?'#22c55e':'#ef4444');
+    el.textContent=d.ok?'Appel en cours vers '+ctcTel:'Erreur: '+(d.detail||d.error||'?');
+    document.body.appendChild(el);setTimeout(function(){el.remove();},4000);
+  }).catch(function(){alert('Erreur reseau');});
+}
+
+// 24/10 user : agenda flottant. Grand = par-dessus la fiche ; réduit = colonne pleine hauteur à droite,
+// déplaçable à gauche/droite (barre bleue), largeur réglable en tirant le bord gauche ; la fiche reste utilisable.
+function agpTaille(t) {
+    const p = document.getElementById('agp');
+    if (!p) return;
+    p.classList.toggle('agp-grand', t === 'grand');
+    p.classList.toggle('agp-petit', t === 'petit');
+    if (t === 'grand') { p.style.left = p.style.top = p.style.right = p.style.bottom = p.style.width = p.style.height = ''; }
+    document.getElementById('agp-fond').style.display = t === 'grand' ? 'block' : 'none';
+    document.getElementById('agp-btn-taille').textContent = t === 'grand' ? '▁ Réduire' : '▢ Agrandir';
+    try { localStorage.setItem('agp_taille', t); } catch (e) {}
+}
+// 26/10 user : prochain RAPPEL (rafraîchi toutes les 30 s) ; clic → la fiche s'ouvre pour appeler
+let prdvActuel = null;
+const PRDV_JOURS = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
+async function prdvCharger() {
+    const b = document.getElementById('prdv');
+    if (!b) return;
+    try {
+        const r = await fetch('/call1/api/prochain-rdv');
+        const d = await r.json();
+        prdvActuel = d.rdv;
+        if (!d.rdv) { b.style.display = 'none'; return; }
+        const [a, m, j] = d.rdv.date_rdv.split('-');
+        const jour = PRDV_JOURS[new Date(+a, +m - 1, +j).getDay()];
+        const min = d.rdv.minutes;
+        const quand = min === null ? jour + ' ' + j + '/' + m
+                    : min < 0 ? (d.rdv.type === 'rappel' ? 'en retard' : 'en cours')
+                    : min === 0 ? 'maintenant'   // dernière minute avant l'heure pile
+                    : min < 60 ? 'dans ' + min + ' min'
+                    : jour + ' ' + j + '/' + m;
+        b.textContent = '';
+        const hEl = document.createElement('span');
+        hEl.className = 'prdv-h';
+        hEl.textContent = (d.rdv.type === 'rappel' ? '📞 ' : '🔔 ') + d.rdv.heure_rdv;
+        b.appendChild(hEl);
+        b.appendChild(document.createTextNode(d.rdv.nom_agence + ' · ' + quand));   // 26/10 user : plus de « Rappel » après l'heure (📞 suffit)
+        // 26/10 user : le commentaire du rappel sur la ligne (motif_rappel = « motifs — commentaire »)
+        const motif = (d.rdv.motif_rappel || '').trim();
+        const i = motif.indexOf(' — ');
+        const comm = i >= 0 ? motif.slice(i + 3).trim() : motif;
+        if (comm) {
+            const c = document.createElement('span');
+            c.className = 'prdv-comm';
+            c.textContent = ' — ' + comm;
+            b.appendChild(c);
+        }
+        b.title = (d.rdv.nom_agence || '') + (motif ? ' — ' + motif : '') + '\nCliquer pour ouvrir la fiche';
+        b.classList.toggle('prdv-proche', min !== null && min >= 0 && min <= 10);   // 26/10 user : clignote de 10 min avant jusqu'à l'heure pile
+        b.style.display = '';
+    } catch (e) {}
+}
+let prdvAgendaDeplace = false;
+// Bouton Agenda : revient à la semaine en cours si l'alerte RDV avait ouvert une autre semaine
+function agpAgenda() {
+    if (prdvAgendaDeplace) {
+        document.getElementById('agp-frame').src = '/call2/agenda?embed=1';
+        prdvAgendaDeplace = false;
+    }
+    agpOuvrir();
+}
+function prdvOuvrir() {
+    if (!prdvActuel) return;
+    if (prdvActuel.type === 'rappel') { prendreRappelSiDispo(prdvActuel.cp_id); return; }   // rappel → la fiche s'ouvre pour appeler
+    prdvAgendaDeplace = true;
+    const f = document.getElementById('agp-frame');
+    f.src = '/call2/agenda?embed=1&commercial_id=' + encodeURIComponent(prdvActuel.commercial_id)
+          + '&date=' + encodeURIComponent(prdvActuel.date_rdv) + '&rdv=' + encodeURIComponent(prdvActuel.rdv_id);
+    agpOuvrir();
+}
+prdvCharger();
+setInterval(prdvCharger, 30000);   // 30 s : début du clignotement à l'heure près
+
+function agpOuvrir() {
+    const f = document.getElementById('agp-frame');
+    if (!f.src) f.src = '/call2/agenda?embed=1';
+    document.getElementById('agp').style.display = 'flex';
+    let t = 'grand';
+    try { t = localStorage.getItem('agp_taille') || 'grand'; } catch (e) {}
+    agpTaille(t);
+}
+function agpFermer() {
+    document.getElementById('agp').style.display = 'none';
+    document.getElementById('agp-fond').style.display = 'none';
+}
+function agpBasculer() {
+    agpTaille(document.getElementById('agp').classList.contains('agp-grand') ? 'petit' : 'grand');
+}
+function agpRecharger() {
+    const f = document.getElementById('agp-frame');
+    try { f.contentWindow.location.reload(); } catch (e) { f.src = '/call2/agenda?embed=1'; }
+}
+(function () {
+    const barre = document.getElementById('agp-barre');
+    const bord = document.getElementById('agp-bord');
+    if (!barre || !bord) return;
+    let mode = null, dx = 0, droite = 0;
+    function debut(m, e) {
+        const p = document.getElementById('agp');
+        if (!p.classList.contains('agp-petit') || e.target.tagName === 'BUTTON') return;
+        const r = p.getBoundingClientRect();
+        mode = m; dx = e.clientX - r.left; droite = r.right;
+        p.classList.add('agp-glisse');
+        e.preventDefault();
+    }
+    barre.addEventListener('mousedown', function (e) { debut('glisse', e); });
+    bord.addEventListener('mousedown', function (e) { debut('largeur', e); });
+    document.addEventListener('mousemove', function (e) {
+        if (!mode) return;
+        const p = document.getElementById('agp');
+        if (mode === 'glisse') {
+            const x = Math.max(0, Math.min(window.innerWidth - 80, e.clientX - dx));
+            p.style.left = x + 'px'; p.style.right = 'auto';
+        } else {
+            // bord gauche : le bord droit reste en place, la largeur suit la souris (280 px minimum)
+            const x = Math.max(0, Math.min(droite - 280, e.clientX));
+            p.style.left = x + 'px'; p.style.width = (droite - x) + 'px'; p.style.right = 'auto';
+        }
+    });
+    document.addEventListener('mouseup', function () {
+        if (!mode) return;
+        mode = null;
+        document.getElementById('agp').classList.remove('agp-glisse');
+    });
+})();
+
+// ──────────────────────────────────
+// 26/10 user : ajouter une fiche Google absente du listing
+// ──────────────────────────────────
+const AFM_STATUTS = {
+    rdv_pris:'RDV', rappeler:'Rappel', bc_ok:'BC OK', a_appeler:'À appeler', pas_repondu:'REP',
+    messagerie:'Messagerie', pas_interesse:'Refus', hors_cible:'Hors cible', ferme:'Fermé', vendu:'Vendu', ajoute:'Ajouté'
+};
+let afmTimer = null, afmDernierLien = '';
+
+function afmOuvrir() {
+    document.getElementById('afm').reset();
+    document.getElementById('afm-pid').value = '';   // reset() ne vide pas un champ caché
+    afmDernierLien = '';
+    document.getElementById('afm-msg').textContent = '';
+    document.getElementById('afm-doublons').style.display = 'none';
+    document.getElementById('afm-fond').style.display = 'flex';
+    document.getElementById('afm-lien').focus();
+}
+function afmFermer() { document.getElementById('afm-fond').style.display = 'none'; }
+
+function afmLien() {
+    clearTimeout(afmTimer);
+    afmTimer = setTimeout(async () => {
+        const url = document.getElementById('afm-lien').value.trim();
+        const msg = document.getElementById('afm-msg');
+        // lien changé ou vidé → l'identifiant Google (lien NFC) de l'ancien lien ne vaut plus
+        if (url !== afmDernierLien) document.getElementById('afm-pid').value = '';
+        if (!url) { afmDernierLien = ''; return; }
+        if (url === afmDernierLien) return;
+        afmDernierLien = url;
+        msg.textContent = '⏳ Lecture de la page Google (quelques secondes)…';
+        try {
+            const r = await fetch('/call1/api/lien-google?url=' + encodeURIComponent(url));
+            const d = await r.json();
+            if (url !== afmDernierLien) return;
+            if (!d.ok) { msg.textContent = d.erreur || ''; return; }
+            // On ne remplit que les cases encore vides
+            const champs = {nom:'afm-nom', telephone:'afm-tel', adresse:'afm-adr', code_postal:'afm-cp', ville:'afm-ville', activite:'afm-act', note:'afm-note', nb_avis:'afm-avis'};
+            document.getElementById('afm-pid').value = d.place_id || '';
+            for (const k in champs) {
+                const el = document.getElementById(champs[k]);
+                if (d[k] && !el.value.trim()) el.value = d[k];
+            }
+            msg.textContent = d.telephone ? '✓ Fiche Google lue' + (d.place_id ? ' (lien NFC inclus)' : ' (lien NFC non trouvé)') + ', vérifiez avant d\'ajouter.'
+                                          : 'Téléphone non trouvé sur la page Google : à saisir.';
+        } catch (e) { msg.textContent = ''; }
+    }, 400);
+}
+
+async function afmEnvoyer(ev, forcer) {
+    if (ev) ev.preventDefault();
+    const form = document.getElementById('afm');
+    const msg = document.getElementById('afm-msg');
+    const box = document.getElementById('afm-doublons');
+    const btn = document.getElementById('afm-ok');
+    // 26/10 user : une note Google a toujours un nombre d'avis → obligatoire si note
+    const avis = document.getElementById('afm-avis');
+    if (document.getElementById('afm-note').value.trim() && !/\d/.test(avis.value)) {
+        msg.textContent = '';
+        const e = document.createElement('span');
+        e.className = 'afm-err';
+        e.textContent = 'Note Google saisie : indiquez le nombre d\'avis (visible sur votre écran Google).';
+        msg.appendChild(e);
+        avis.focus();
+        return;
+    }
+    const fd = new FormData(form);
+    if (forcer) fd.append('forcer', '1');
+    btn.disabled = true;
+    msg.textContent = 'Enregistrement…';
+    try {
+        const r = await fetch('/call1/api/ajouter-fiche', { method: 'POST', body: fd });
+        const d = await r.json();
+        if (d.ok) { window.location.href = '/call1/prod?source=campagne'; return; }
+        msg.textContent = '';
+        if (d.doublons) {
+            box.textContent = '';
+            const t = document.createElement('div');
+            t.style.fontWeight = '700';
+            t.textContent = '⚠ Ce numéro existe déjà :';
+            box.appendChild(t);
+            d.doublons.forEach(x => {
+                const l = document.createElement('div');
+                l.textContent = `${x.nom_agence}${x.ville ? ' (' + x.ville + ')' : ''} — ${x.campagne} — ${AFM_STATUTS[x.statut] || x.statut || ''}`;
+                if (x.cp_id) {
+                    const b = document.createElement('button');
+                    b.type = 'button'; b.className = 'afm-ok'; b.textContent = 'Ouvrir cette fiche';
+                    b.onclick = () => prendreRappelSiDispo(x.cp_id);
+                    l.appendChild(b);
+                }
+                box.appendChild(l);
+            });
+            const f = document.createElement('button');
+            f.type = 'button'; f.className = 'afm-forcer'; f.style.marginTop = '6px';
+            f.textContent = 'Ajouter quand même';
+            f.onclick = () => { f.disabled = true; afmEnvoyer(null, true); };
+            box.appendChild(f);
+            box.style.display = 'block';
+        } else {
+            const e = document.createElement('span');
+            e.className = 'afm-err';
+            e.textContent = d.erreur || 'Erreur.';
+            msg.appendChild(e);
+        }
+    } catch (e) {
+        msg.textContent = 'Erreur réseau, réessayez.';
+    }
+    btn.disabled = false;
+}
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('afm-fond').style.display === 'flex') afmFermer();
+});
+</script>
+{% endblock %}

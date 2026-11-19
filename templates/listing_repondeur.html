@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Listing Répondeur — TOKTOW</title>
+<style>
+  body { font-family: -apple-system, Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 20px; color: #1a1a2e; }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  .sub { color: #666; font-size: 13px; margin-bottom: 24px; }
+  .campagne-block { background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 24px; overflow: hidden; }
+  .campagne-title { background: #2e7d32; color: #fff; padding: 10px 16px; font-weight: 700; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 16px; font-size: 13px; border-bottom: 1px solid #eee; }
+  th { background: #fafafa; color: #555; font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  .empty { padding: 16px; color: #999; font-size: 13px; }
+</style>
+</head>
+<body>
+  <h1>📋 Listing Répondeur</h1>
+  <div class="sub">Prospects joints en répondeur, groupés par campagne — pour suivi SMS.</div>
+
+  {% for campagne, lignes in par_campagne.items() %}
+  <div class="campagne-block">
+    <div class="campagne-title">{{ campagne }} ({{ lignes|length }})</div>
+    <table>
+      <tr>
+        <th>Entreprise</th>
+        <th>Mobile</th>
+        <th>Date appel</th>
+        <th>Place ID</th>
+      </tr>
+      {% for l in lignes %}
+      <tr>
+        <td>{{ l.entreprise or '' }}</td>
+        <td>{{ l.mobile or '' }}</td>
+        <td>{{ l.date_appel or '' }}</td>
+        <td>{{ l.place_id or '' }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">Aucun prospect au statut "Répondeur" pour le moment.</div>
+  {% endfor %}
+</body>
+</html>

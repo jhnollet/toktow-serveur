@@ -1,0 +1,652 @@
+{% extends "base.html" %}
+{% block title %}Liste RDV — TOKTOW{% endblock %}
+{% block body_class %}body-call2{% endblock %}
+{% block header_class %}header-call2{% endblock %}
+{% block screen_name %}LISTE RDV{% endblock %}
+
+{% block extra_head %}
+<style>
+.rdvt { border-collapse: collapse; width: 100%; font-size: 11px; font-family: Arial, sans-serif; }
+.rdvt th {
+    background: #FFFF00;
+    color: #000;
+    border: 1px solid #999;
+    padding: 4px 5px;
+    text-align: left;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.rdvt td {
+    border: 1px solid #bbb;
+    padding: 0 5px;
+    height: 6mm;
+    vertical-align: middle;
+    white-space: nowrap;
+    background: #fff;
+}
+.rdvt tr.row-note td {
+    background: #f9f9f9;
+    color: #555;
+    font-style: italic;
+    font-size: 10px;
+    padding: 0 5px;
+    border-top: none;
+    height: 6mm;
+}
+.rdvt tr.row-sep td {
+    height: 6mm;
+    border: none;
+    background: transparent;
+    padding: 0;
+}
+.rdvt td.td-bc {
+    background: #FFFF99;
+    font-weight: 700;
+}
+.rdvt td.td-btn {
+    background: #FFFF99;
+    text-align: center;
+}
+.rdvt tr.row-data:hover td { background: #eef5ff; }
+.rdvt tr.row-note .note-com { color:#185FA5; font-style:normal; font-weight:700; }
+.rdv-filtres { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:8px; }
+.rdv-filtres input { border:1px solid #bbb; border-radius:4px; padding:5px 8px; font-size:12px; width:200px; max-width:100%; }
+.rdv-filtres button { border:1px solid #bbb; background:#f4f4f4; border-radius:4px; padding:5px 10px; font-size:12px; cursor:pointer; }
+#f-resultat { font-size:12px; font-weight:700; color:#185FA5; }
+.rdvt tr.row-data:hover td.td-bc,
+.rdvt tr.row-data:hover td.td-btn { background: #ffe566; }
+.btn-bc-rdv {
+    padding: 2px 8px;
+    background: #185FA5;
+    color: #fff;
+    border: none;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+}
+.btn-dep-rdv {
+    padding: 2px 8px;
+    background: #EF9F27;
+    color: #fff;
+    border: none;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-left: 3px;
+}
+.btn-confirm-rdv {
+    padding: 2px 8px;
+    background: #EF9F27;
+    color: #fff;
+    border: none;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-left: 0;
+    white-space: nowrap;
+}
+.btn-confirm-rdv:hover { background: #c97e10; }
+/* Modal confirmation */
+.modale-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.45);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 1000;
+}
+.confirm-lien-input {
+    width: 100%; box-sizing: border-box;
+    border: 1px solid #ccc; border-radius: 6px;
+    padding: 7px 10px; font-size: 13px; margin-bottom: 8px;
+}
+.confirm-lien-msg {
+    width: 100%; box-sizing: border-box;
+    border: 1px solid #ccc; border-radius: 6px;
+    padding: 7px 10px; font-size: 12px;
+    font-family: Arial, sans-serif; resize: vertical;
+    margin-bottom: 8px;
+}
+.confirm-lien-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.btn-conf-send {
+    padding: 7px 14px; border: none; border-radius: 6px;
+    font-size: 12px; font-weight: 700; cursor: pointer; color: #fff;
+}
+.btn-conf-smtp { background: #EF9F27; }
+.btn-conf-smtp:hover { background: #c97e10; }
+.btn-conf-mailto { background: #185FA5; }
+.btn-conf-mailto:hover { background: #0f4070; }
+#confirm-status { font-size: 12px; min-height: 16px; color: #555; }
+.rdv-tabs {
+    display: flex;
+    gap: 0;
+    margin-bottom: 0;
+}
+.rdv-tab {
+    padding: 6px 18px;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    border: 1px solid #bbb;
+    border-bottom: none;
+    border-radius: 6px 6px 0 0;
+    background: #e8e8e8;
+    color: #555;
+}
+.rdv-tab.active {
+    background: #185FA5;
+    color: #fff;
+    border-color: #185FA5;
+}
+.rdv-tab:hover:not(.active) { background: #d0d8e8; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="padding:10px 14px;">
+
+    <!-- Onglets -->
+    <div class="rdv-tabs">
+        <a href="/call2/bc-list"     class="rdv-tab">📋 BC OK</a>
+        <a href="/call2/rdv-list"    class="rdv-tab active">📅 Liste RDV</a>
+        <a href="/call2/rappel-list" class="rdv-tab">🔔 Rappels</a>
+        <a href="/call2/agenda"      class="rdv-tab">🗓 Agenda</a>
+    </div>
+
+    <div style="border:1px solid #bbb;padding:8px 10px;background:#fff;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:12px;font-weight:700;color:#185FA5;">
+            📅 RDV en attente — <strong id="rdv-compte">{{ rdvs|length }}</strong> dossier(s)
+        </span>
+        <span style="font-size:11px;color:#888;">{{ today_iso[8:10] }}/{{ today_iso[5:7] }}/{{ today_iso[:4] }}</span>
+    </div>
+
+    <!-- 07/11 user : sélectionner les RDV par nom, adresse, code postal, préfixe téléphone -->
+    <div class="rdv-filtres">
+        <input type="search" id="f-nom" placeholder="Nom (agence ou responsable)" oninput="filtrerRdv()">
+        <input type="search" id="f-adresse" placeholder="Adresse / ville / commentaire" title="Cherche aussi dans les commentaires Call1, commercial et la note" oninput="filtrerRdv()">
+        <input type="search" id="f-cp" placeholder="Code postal (ex. 70 ou 7000)" inputmode="numeric" oninput="filtrerRdv()">
+        <input type="search" id="f-prefixe" placeholder="Préfixe tél. (ex. 065, 0478)" inputmode="tel" oninput="filtrerRdv()">
+        <button type="button" onclick="viderFiltresRdv()">✕ Effacer</button>
+        <span id="f-resultat"></span>
+    </div>
+
+    <div style="overflow-x:auto;">
+    <table class="rdvt">
+        <thead>
+            <tr>
+                <th>date rdv</th>
+                <th>heure rdv</th>
+                <th>nom call1</th>
+                <th>ID</th>
+                <th>nom Agence</th>
+                <th>Nom responsable</th>
+                <th>fixe</th>
+                <th>mobile</th>
+                <th>email</th>
+                <th>code_postal</th>
+                <th>adresse</th>
+                <th>place_id</th>
+                <th>note</th>
+                <th>avis</th>
+                <th>google_review</th>
+                <th>nb pers.</th>
+                <th style="background:#FFEE00;">Bon de commande</th>
+                <th style="background:#FFEE00;">bc</th>
+                <th style="background:#EF9F27;color:#fff;">✉ Confirm.</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% set pack_profils = {
+            'Chef + 2 agents': 3,
+            'Chef + 3 agents': 4,
+            'Chef + 4 agents': 5,
+            'Chef + 5 agents': 6,
+        } %}
+        {% for rdv in rdvs %}
+        <!-- Ligne données -->
+        <tr class="row-data" id="rdv-row-{{ rdv.rdv_id }}"
+            data-nom="{{ rdv.nom_agence or '' }} {{ rdv.prenom_contact or '' }} {{ rdv.nom_contact or '' }}"
+            data-adresse="{{ rdv.adresse or '' }} {{ rdv.ville or '' }}"
+            data-comm="{{ rdv.commentaire_call1 or '' }} {{ rdv.commentaire_commercial or '' }} {{ rdv.notes or '' }}"
+            data-cp="{{ rdv.code_postal or '' }}"
+            data-tels="{{ rdv.profil_tel_fixe or '' }}|{{ rdv.telephone or '' }}|{{ rdv.profil_tel_mobile or '' }}">
+            <td style="font-weight:700;color:#185FA5;">
+                {% if rdv.date_rdv %}{{ rdv.date_rdv[8:10] }}/{{ rdv.date_rdv[5:7] }}/{{ rdv.date_rdv[:4] }}{% endif %}
+            </td>
+            <td style="font-weight:700;">{{ rdv.heure_rdv or '' }}</td>
+            <td>{{ rdv.call1_nom or '' }}</td>
+            <td style="text-align:center;color:#888;">{{ rdv.prospect_id }}</td>
+            <td style="font-weight:700;">
+                <a href="/call2/prod?selected_id={{ rdv.cp_id }}"
+                   style="color:#185FA5;text-decoration:underline;cursor:pointer;">{{ rdv.nom_agence }}</a>
+            </td>
+            <td>{{ ((rdv.prenom_contact or '') ~ ' ' ~ (rdv.nom_contact or '')) | trim }}</td>
+            <td>
+                {% set fixe = rdv.profil_tel_fixe or rdv.telephone %}
+                {% if fixe %}<a href="tel:{{ fixe }}" style="color:#185FA5;text-decoration:none;">{{ fixe }}</a>{% endif %}
+            </td>
+            <td>
+                {% if rdv.profil_tel_mobile %}<a href="tel:{{ rdv.profil_tel_mobile }}" style="color:#185FA5;text-decoration:none;">{{ rdv.profil_tel_mobile }}</a>{% endif %}
+            </td>
+            <td>
+                {% if rdv.email %}<a href="mailto:{{ rdv.email }}" style="color:#185FA5;text-decoration:none;">{{ rdv.email }}</a>{% endif %}
+            </td>
+            <td style="text-align:center;">{{ rdv.code_postal or '' }}</td>
+            <td>{% if rdv.adresse and rdv.ville and (rdv.ville | lower) in (rdv.adresse | lower) %}{{ rdv.adresse }}{% else %}{{ ((rdv.adresse or '') ~ ' ' ~ (rdv.ville or '')) | trim }}{% endif %}</td>
+            <td style="color:#888;max-width:80px;overflow:hidden;text-overflow:ellipsis;">{{ rdv.place_id or '' }}</td>
+            <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ rdv.commentaire_call1 or '' }}</td>
+            <td style="text-align:center;">{% if rdv.google_rating %}{{ rdv.google_rating }}{% endif %}</td>
+            <td style="max-width:100px;overflow:hidden;text-overflow:ellipsis;">
+                {% if rdv.review_link and rdv.review_link[:4]|lower == 'http' %}<a href="{{ rdv.review_link }}" target="_blank" style="color:#185FA5;font-size:10px;">lien</a>{% endif %}
+            </td>
+            <td style="text-align:center;font-weight:700;">{{ pack_profils.get(rdv.pack_commande, '') }}</td>
+            <td class="td-bc">
+                {% if rdv.pack_commande %}{{ rdv.pack_commande }}{% if rdv.prix_final %} — {{ rdv.prix_final }}€{% endif %}{% endif %}
+            </td>
+            <td class="td-btn">
+                <button class="btn-dep-rdv" style="margin-left:0;"
+                        onclick="ouvrirDeplacement({{ rdv.rdv_id }},'{{ rdv.date_rdv }}','{{ rdv.heure_rdv }}','{{ rdv.nom_agence | replace("'","\\'") }}')">
+                    ↗ Déplacer
+                </button>
+                <button class="btn-dep-rdv" style="background:#ef4444;color:#fff;margin-left:4px;"
+                        onclick="supprimerRdv({{ rdv.rdv_id }},'{{ rdv.nom_agence | replace("'","\\'") }}')">
+                    🗑
+                </button>
+            </td>
+            <td class="td-btn">
+                <button class="btn-confirm-rdv"
+                        onclick="ouvrirConfirmation(
+                            {{ rdv.prospect_id }},
+                            '{{ rdv.email or '' }}',
+                            '{{ rdv.nom_agence | replace("'","\\'") }}',
+                            '{{ (rdv.prenom_contact or '') | replace("'","\\'") }}',
+                            '{{ (rdv.nom_contact or '') | replace("'","\\'") }}',
+                            '{{ rdv.date_rdv or '' }}',
+                            '{{ rdv.heure_rdv or '' }}',
+                            '{{ (rdv.hellovecard_url or '') | replace("'","\\'") }}'
+                        )">
+                    📩 Confirm. RDV
+                </button>
+            </td>
+        </tr>
+        <!-- Ligne note -->
+        <tr class="row-note">
+            <td colspan="19" style="padding-left:12px;">
+                Note : {{ rdv.notes or '' }}
+                {# 07/11 user : commentaire du commercial (agenda) visible aussi dans la liste #}
+                {% if rdv.commentaire_commercial %}<span class="note-com">{% if rdv.notes %} · {% endif %}💬 Commercial : {{ rdv.commentaire_commercial }}</span>{% endif %}
+            </td>
+        </tr>
+        <!-- Ligne séparateur -->
+        <tr class="row-sep"><td colspan="19"></td></tr>
+        {% else %}
+        <tr>
+            <td colspan="19" style="padding:20px;text-align:center;color:#888;">Aucun RDV en attente</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+
+<!-- Modale confirmation RDV -->
+<div id="confirmation-overlay" class="modale-overlay" style="display:none"
+     onclick="if(event.target===this)fermerConfirmation()">
+    <div style="background:#fff;border-radius:14px;padding:24px 28px;
+                width:min(96vw,520px);box-shadow:0 20px 60px rgba(0,0,0,.35);">
+        <h2 style="font-size:15px;font-weight:800;margin:0 0 4px;color:#EF9F27;">📩 Confirmation de RDV</h2>
+        <div id="confirm-agence" style="font-size:13px;color:#555;margin-bottom:14px;font-weight:600;"></div>
+
+        <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:3px;">Email destinataire</label>
+        <input type="email" id="confirm-email" class="confirm-lien-input" placeholder="email@agence.be">
+
+        <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:3px;">Message</label>
+        <textarea id="confirm-message" class="confirm-lien-msg" rows="9"></textarea>
+
+        <div class="confirm-lien-actions">
+            <button class="btn-conf-send btn-conf-smtp" onclick="confirmSMTP()">✉ Envoyer via SMTP</button>
+            <button class="btn-conf-send btn-conf-mailto" onclick="confirmMailto()">👤 Ouvrir client mail</button>
+        </div>
+        <div id="confirm-status"></div>
+        <button onclick="fermerConfirmation()"
+                style="margin-top:10px;padding:7px 18px;background:#eee;color:#555;
+                       border:none;border-radius:7px;cursor:pointer;font-size:13px;">
+            Fermer
+        </button>
+    </div>
+</div>
+
+<!-- Modale déplacement RDV -->
+<div id="deplacement-overlay" class="modale-overlay" style="display:none"
+     onclick="if(event.target===this)fermerDeplacement()">
+    <div style="background:#fff;border-radius:14px;padding:24px 28px;
+                width:min(96vw,960px);max-height:92vh;overflow-y:auto;
+                box-shadow:0 20px 60px rgba(0,0,0,.35);">
+        <h2 style="font-size:16px;font-weight:800;margin:0 0 4px;color:#185FA5;">↗ Déplacer le RDV</h2>
+        <div id="deplacement-agence" style="font-size:13px;color:#555;margin-bottom:14px;"></div>
+
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
+            <select id="dep-commercial-select" onchange="loadAgendaDeplacement()"
+                    style="font-size:14px;padding:6px 10px;border:1px solid #ccc;border-radius:6px;">
+                <option value="">Chargement...</option>
+            </select>
+            <div style="display:flex;align-items:center;gap:8px;">
+                <button onclick="changeWeekDep(-7)" style="padding:5px 10px;border:1px solid #ccc;border-radius:5px;cursor:pointer;background:#fff;">◀</button>
+                <span id="dep-week-label" style="font-size:13px;font-weight:600;min-width:140px;text-align:center;"></span>
+                <button onclick="changeWeekDep(7)" style="padding:5px 10px;border:1px solid #ccc;border-radius:5px;cursor:pointer;background:#fff;">▶</button>
+            </div>
+        </div>
+
+        <div id="dep-agenda-grid" style="overflow-x:auto;margin-bottom:12px;">
+            <div style="padding:20px;text-align:center;color:#888;">Chargement...</div>
+        </div>
+
+        <div id="dep-selection" style="display:none;padding:10px 14px;background:#e8f5e9;border-radius:8px;
+             margin-bottom:12px;align-items:center;gap:12px;">
+            <span id="dep-selection-text" style="flex:1;font-weight:700;color:#1D9E75;"></span>
+            <button onclick="confirmerDeplacement()"
+                    style="padding:8px 18px;background:#1D9E75;color:#fff;border:none;border-radius:7px;font-weight:700;cursor:pointer;">
+                ✓ Confirmer
+            </button>
+        </div>
+        <div id="dep-status" style="font-size:12px;min-height:16px;margin-bottom:8px;"></div>
+        <button onclick="fermerDeplacement()"
+                style="padding:7px 18px;background:#eee;color:#555;border:none;border-radius:7px;cursor:pointer;font-size:13px;">
+            Annuler
+        </button>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ──────────────────────────────────
+// Filtres (nom, adresse, code postal, préfixe tél.) — 07/11
+// ──────────────────────────────────
+function normTxt(s) {
+    return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+function normTel(s) {
+    let d = (s || '').replace(/[^0-9+]/g, '');
+    if (d.startsWith('+32')) d = '0' + d.slice(3);
+    else if (d.startsWith('0032')) d = '0' + d.slice(4);
+    else if (d.startsWith('32') && d.length >= 10) d = '0' + d.slice(2);
+    return d.replace(/\+/g, '');
+}
+function filtrerRdv() {
+    const fNom = normTxt(document.getElementById('f-nom').value);
+    const fAdr = normTxt(document.getElementById('f-adresse').value);
+    const fCp  = document.getElementById('f-cp').value.replace(/\s/g, '');
+    const fPre = normTel(document.getElementById('f-prefixe').value);
+    const actif = fNom || fAdr || fCp || fPre;
+    let n = 0, total = 0;
+    document.querySelectorAll('.rdvt tr.row-data').forEach(tr => {
+        total++;
+        const tels = (tr.dataset.tels || '').split('|').map(normTel).filter(Boolean);
+        const ok = (!fNom || normTxt(tr.dataset.nom).includes(fNom))
+                && (!fAdr || normTxt(tr.dataset.adresse + ' ' + tr.dataset.comm).includes(fAdr))   // 07/11 : + commentaires/notes
+                && (!fCp  || (tr.dataset.cp || '').replace(/\s/g, '').startsWith(fCp))
+                && (!fPre || tels.some(t => t.startsWith(fPre)));
+        if (ok) n++;
+        // la ligne données + sa ligne note + son séparateur
+        let el = tr;
+        for (let i = 0; i < 3 && el; i++) {
+            el.style.display = ok ? '' : 'none';
+            el = el.nextElementSibling;
+            if (el && el.classList.contains('row-data')) break;
+        }
+    });
+    document.getElementById('rdv-compte').textContent = n;
+    document.getElementById('f-resultat').textContent = actif ? `${n} sur ${total}` : '';
+}
+function viderFiltresRdv() {
+    ['f-nom','f-adresse','f-cp','f-prefixe'].forEach(id => document.getElementById(id).value = '');
+    filtrerRdv();
+}
+
+// ──────────────────────────────────
+// Confirmation RDV
+// ──────────────────────────────────
+let confirmProspectId = null;
+
+function ouvrirConfirmation(prospectId, email, nomAgence, prenom, nom, dateRdv, heureRdv, hvUrl) {
+    confirmProspectId = prospectId;
+    document.getElementById('confirm-email').value = email;
+
+    const dateAff = dateRdv ? dateRdv.split('-').reverse().join('/') : '?';
+    const contact = (prenom + ' ' + nom).trim() || 'Madame, Monsieur';
+    const lien = hvUrl || 'https://hellovecard.com';
+
+    document.getElementById('confirm-agence').textContent = `${nomAgence} — RDV le ${dateAff} à ${heureRdv}`;
+    document.getElementById('confirm-message').value =
+`Bonjour ${contact},
+
+Nous confirmons votre rendez-vous le ${dateAff} à ${heureRdv}.
+
+Voici également votre carte de visite digitale HelloVecard :
+${lien}
+
+Nous restons disponibles pour toute question.
+
+Cordialement,
+L'équipe HelloVecard`;
+
+    document.getElementById('confirm-status').textContent = '';
+    document.getElementById('confirmation-overlay').style.display = 'flex';
+}
+
+function fermerConfirmation() {
+    document.getElementById('confirmation-overlay').style.display = 'none';
+}
+
+async function confirmSMTP() {
+    const emailTo = document.getElementById('confirm-email').value.trim();
+    const message = document.getElementById('confirm-message').value;
+    const status = document.getElementById('confirm-status');
+    if (!emailTo) { status.textContent = 'Email requis'; status.style.color = '#c00'; return; }
+    status.textContent = 'Envoi...'; status.style.color = '#555';
+    const fd = new FormData();
+    fd.append('prospect_id', confirmProspectId);
+    fd.append('email_to', emailTo);
+    fd.append('message', message);
+    try {
+        const r = await fetch('/call2/envoyer-confirmation-rdv', {method:'POST', body:fd});
+        const d = await r.json();
+        status.textContent = d.msg;
+        status.style.color = d.ok ? '#1D9E75' : '#c00';
+    } catch(e) { status.textContent = 'Erreur réseau'; status.style.color = '#c00'; }
+}
+
+function confirmMailto() {
+    const emailTo = document.getElementById('confirm-email').value.trim();
+    const message = document.getElementById('confirm-message').value;
+    const subject = encodeURIComponent('Confirmation de votre rendez-vous HelloVecard');
+    window.open(`mailto:${emailTo}?subject=${subject}&body=${encodeURIComponent(message)}`);
+}
+
+// ──────────────────────────────────
+const JOURS = ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+let depRdvId = null, depDateActuelle = null, depHeureActuelle = null;
+// 07/11 user « je ne sais plus déplacer un RDV » : le samedi/dimanche, la semaine en cours
+// n'a plus de créneau → la fenêtre de déplacement s'ouvre directement sur la semaine suivante
+function depDateDepart() {
+    const d = new Date(); d.setHours(12, 0, 0, 0);
+    const j = d.getDay();               // 0 = dimanche, 6 = samedi
+    if (j === 6) d.setDate(d.getDate() + 2);
+    else if (j === 0) d.setDate(d.getDate() + 1);
+    return d.toISOString().split('T')[0];
+}
+let depAgendaDate = depDateDepart();
+let depSelDate = null, depSelHeure = null;
+
+// Auto-ouvrir depuis l'agenda via hash #deplacement-{id}
+document.addEventListener('DOMContentLoaded', () => {
+    const m = window.location.hash.match(/^#deplacement-(\d+)$/);
+    if (m) {
+        const rdvId = parseInt(m[1]);
+        const row = document.getElementById(`rdv-row-${rdvId}`);
+        if (row) {
+            row.scrollIntoView({behavior:'smooth', block:'center'});
+            const btn = row.querySelector('.btn-dep-rdv');
+            if (btn) setTimeout(() => btn.click(), 500);
+        }
+    }
+});
+
+async function supprimerRdv(rdvId, nomAgence) {
+    if (!confirm(`Supprimer le RDV de ${nomAgence} ? La fiche repassera en "à rappeler".`)) return;
+    const fd = new FormData();
+    fd.append('rdv_id', rdvId);
+    try {
+        const r = await fetch('/call2/agenda/supprimer-rdv', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) {
+            const row = document.getElementById('rdv-row-' + rdvId);
+            if (row) {
+                // 07/11 : retirer aussi sa ligne « Note » et son séparateur
+                for (let i = 0; i < 2; i++) {
+                    const suiv = row.nextElementSibling;
+                    if (!suiv || suiv.classList.contains('row-data')) break;
+                    suiv.remove();
+                }
+                row.remove();
+                filtrerRdv();   // compteur à jour
+            }
+        } else alert(d.error || 'Erreur');
+    } catch(e) { alert('Erreur réseau'); }
+}
+
+function ouvrirDeplacement(rdvId, dateActuelle, heureActuelle, nomAgence) {
+    depRdvId = rdvId;
+    depDateActuelle = dateActuelle;
+    depHeureActuelle = heureActuelle;
+    depSelDate = null; depSelHeure = null;
+    depAgendaDate = depDateDepart();
+    const dateAff = dateActuelle ? dateActuelle.split('-').reverse().join('/') : '?';
+    document.getElementById('deplacement-agence').textContent =
+        `${nomAgence} — actuellement le ${dateAff} à ${heureActuelle}`;
+    document.getElementById('dep-selection').style.display = 'none';
+    document.getElementById('dep-status').textContent = '';
+    document.getElementById('deplacement-overlay').style.display = 'flex';
+    initAgendaDeplacement();
+}
+
+function fermerDeplacement() {
+    document.getElementById('deplacement-overlay').style.display = 'none';
+}
+
+async function initAgendaDeplacement() {
+    const sel = document.getElementById('dep-commercial-select');
+    try {
+        const r = await fetch('/call1/api/commerciaux');
+        const commerciaux = await r.json();
+        sel.innerHTML = commerciaux.map(c =>
+            `<option value="${c.id}">${c.prenom} ${c.nom}</option>`
+        ).join('');
+        loadAgendaDeplacement();
+    } catch(e) { sel.innerHTML = '<option value="">Erreur</option>'; }
+}
+
+async function loadAgendaDeplacement() {
+    const sel = document.getElementById('dep-commercial-select');
+    const comId = sel?.value;
+    if (!comId) return;
+    document.getElementById('dep-agenda-grid').innerHTML =
+        '<div style="padding:20px;text-align:center;color:#888;">Chargement...</div>';
+    depSelDate = null; depSelHeure = null;
+    document.getElementById('dep-selection').style.display = 'none';
+
+    try {
+        const r = await fetch(`/call1/api/agenda?commercial_id=${comId}&date=${depAgendaDate}`);
+        const data = await r.json();
+        const d0 = new Date(data.semaine_debut + 'T12:00:00');
+        const d6 = new Date(data.semaine_fin + 'T12:00:00');
+        document.getElementById('dep-week-label').textContent =
+            `${d0.getDate()}/${d0.getMonth()+1} — ${d6.getDate()}/${d6.getMonth()+1}/${d6.getFullYear()}`;
+
+        const today = (() => { const d = new Date(); d.setHours(12, 0, 0, 0); return d.toISOString().split('T')[0]; })();
+        let html = `<table style="border-collapse:collapse;width:100%;"><thead><tr>
+            <th style="min-width:60px;border:1px solid #dde;background:#f4f8ff;padding:8px;"></th>`;
+        data.dates.forEach((d, i) => {
+            const dt = new Date(d + 'T12:00:00');
+            const bg = (d === depDateActuelle) ? 'background:#fff3cd;' : (d === today ? 'background:#e8f5e9;' : '');
+            html += `<th style="min-width:90px;padding:8px 6px;font-size:13px;font-weight:700;
+                text-align:center;border:1px solid #dde;color:#444;${bg}">
+                ${JOURS[i]}<br><small style="font-weight:400">${dt.getDate()}/${dt.getMonth()+1}</small></th>`;
+        });
+        html += '</tr></thead><tbody>';
+
+        data.heures.forEach(h => {
+            html += `<tr><td style="padding:8px 12px;font-size:13px;font-weight:700;color:#888;border:1px solid #dde;background:#fafafa;white-space:nowrap;">${h}</td>`;
+            data.dates.forEach(d => {
+                const slot = data.grid[d][h];
+                const isPast = d < today;
+                const isCurrent = (d === depDateActuelle && h === depHeureActuelle);
+                if (isCurrent) {
+                    html += `<td style="min-width:90px;padding:10px 6px;text-align:center;border:1px solid #dde;background:#fff3cd;font-size:11px;color:#856404;font-weight:700;">📍 Actuel</td>`;
+                } else if (isPast) {
+                    html += `<td style="min-width:90px;padding:10px 6px;text-align:center;border:1px solid #dde;background:#f5f5f5;color:#ccc;">—</td>`;
+                } else if (slot.libre) {
+                    html += `<td style="min-width:90px;padding:12px 6px;text-align:center;font-size:20px;font-weight:700;border:1px solid #dde;cursor:pointer;background:#e8f5e9;color:#27ae60;" class="dep-slot-libre" onclick="selectDepSlot('${d}','${h}',this)">✓</td>`;
+                } else {
+                    const rdv = slot.rdv || {};
+                    const tip = rdv.nom_agence || 'Occupé';
+                    const call1 = rdv.call1_nom ? `<div style="font-size:9px;opacity:.85;margin-top:2px;">${rdv.call1_nom}</div>` : '';
+                    html += `<td style="min-width:90px;padding:6px 4px;text-align:center;border:1px solid #dde;background:#c0d4ee;color:#1a3a5c;font-size:13px;font-weight:700;" title="${tip}">✗${call1}</td>`;
+                }
+            });
+            html += '</tr>';
+        });
+        html += '</tbody></table>';
+        document.getElementById('dep-agenda-grid').innerHTML = html;
+    } catch(e) {
+        document.getElementById('dep-agenda-grid').innerHTML =
+            '<div style="padding:20px;text-align:center;color:#c00;">Erreur de chargement</div>';
+    }
+}
+
+function changeWeekDep(days) {
+    const d = new Date(depAgendaDate + 'T12:00:00');
+    d.setDate(d.getDate() + days);
+    depAgendaDate = d.toISOString().split('T')[0];
+    loadAgendaDeplacement();
+}
+
+function selectDepSlot(date, heure, el) {
+    document.querySelectorAll('.dep-slot-libre').forEach(e => {
+        e.style.background = '#e8f5e9'; e.style.color = '#27ae60'; e.style.outline = '';
+    });
+    el.style.background = '#1D9E75'; el.style.color = '#fff'; el.style.outline = '3px solid #0d6e4a';
+    depSelDate = date; depSelHeure = heure;
+    const dt = new Date(date + 'T12:00:00');
+    const j = dt.getDay(); const idx = j === 0 ? 6 : j - 1;
+    document.getElementById('dep-selection-text').textContent =
+        `📅 Nouveau créneau : ${JOURS[idx]} ${dt.getDate()}/${dt.getMonth()+1} à ${heure}`;
+    const sel = document.getElementById('dep-selection');
+    sel.style.display = 'flex';
+}
+
+async function confirmerDeplacement() {
+    if (!depRdvId || !depSelDate || !depSelHeure) return;
+    const fd = new FormData();
+    fd.append('rdv_id', depRdvId);
+    fd.append('date_rdv', depSelDate);
+    fd.append('heure_rdv', depSelHeure);
+    const status = document.getElementById('dep-status');
+    try {
+        const r = await fetch('/call2/agenda/deplacer', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) {
+            status.textContent = '✓ RDV déplacé';
+            status.style.color = '#1D9E75';
+            setTimeout(() => { fermerDeplacement(); window.location.reload(); }, 700);
+        } else {
+            status.textContent = d.msg || 'Erreur';
+            status.style.color = '#c00';
+        }
+    } catch(e) { status.textContent = 'Erreur réseau'; status.style.color = '#c00'; }
+}
+</script>
+{% endblock %}

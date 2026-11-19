@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}Supervision RDV — TOKTOW{% endblock %}
+{% block screen_name %}SUPERVISION{% endblock %}
+{% block header_class %}header-call2{% endblock %}
+{% block body_class %}body-call2{% endblock %}
+
+{% block nav %}
+<a href="/partenaire/agenda"      class="nav-link {% if '/agenda'      in request.url.path %}active{% endif %}">📅 Réservation</a>
+<a href="/partenaire/mes-rdv"     class="nav-link {% if '/mes-rdv'     in request.url.path %}active{% endif %}">✅ Mes RDV</a>
+{% if agent.est_superviseur %}
+<a href="/partenaire/supervision" class="nav-link {% if '/supervision'  in request.url.path %}active{% endif %}">🔍 Supervision</a>
+<a href="/partenaire/equipe"      class="nav-link {% if '/equipe'      in request.url.path %}active{% endif %}">👥 Mon équipe</a>
+<a href="/partenaire/facturation" class="nav-link {% if '/facturation' in request.url.path %}active{% endif %}">💶 Facturation</a>
+{% endif %}
+{% endblock %}
+
+{% block extra_head %}
+<style>
+.sup-wrap { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+.page-title { font-size: 20px; font-weight: 800; color: #0d1a6e; margin-bottom: 4px; }
+.page-sub   { font-size: 13px; color: #888; margin-bottom: 20px; }
+
+.tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+.tab-btn {
+    padding: 7px 18px; border-radius: 20px; border: 1.5px solid #ddd;
+    font-size: 13px; font-weight: 700; cursor: pointer; background: #fff; color: #555;
+    transition: all .15s;
+}
+.tab-btn.active { background: #0d1a6e; color: #4dd9e0; border-color: #0d1a6e; }
+.tab-btn:hover:not(.active) { border-color: #0d1a6e; color: #0d1a6e; }
+.tab-count {
+    display: inline-block; background: #e8eeff; color: #0d1a6e;
+    font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 10px; margin-left: 5px;
+}
+.tab-btn.active .tab-count { background: rgba(255,255,255,.2); color: #fff; }
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th {
+    background: #f5f7ff; color: #0d1a6e; font-size: 11px; font-weight: 800;
+    text-transform: uppercase; letter-spacing: .5px;
+    padding: 10px 12px; text-align: left; border-bottom: 2px solid #e0e4f0;
+    white-space: nowrap;
+}
+td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tbody tr.clickable { cursor: pointer; }
+tbody tr.clickable:hover td { background: #eef1ff; }
+
+.badge {
+    display: inline-block; padding: 3px 10px; border-radius: 12px;
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px;
+}
+.badge-reserve { background: #fff3e0; color: #e65100; }
+.badge-valide  { background: #e8f5e9; color: #2e7d32; }
+.badge-refus   { background: #fce4ec; color: #c62828; }
+.badge-vendu   { background: #e3f2fd; color: #1565c0; }
+.badge-paye    { background: #e8f5e9; color: #1b5e20; }
+
+.rec-ok { color: #2e7d32; font-weight: 700; }
+.rec-no { color: #bbb; font-style: italic; }
+
+.btn-ouvrir {
+    padding: 5px 14px; background: #0d1a6e; color: #4dd9e0;
+    border: none; border-radius: 7px; font-size: 12px; font-weight: 700;
+    cursor: pointer; white-space: nowrap; pointer-events: none;
+}
+
+.empty-state { text-align: center; color: #bbb; padding: 40px 20px; font-size: 14px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sup-wrap">
+    <div class="page-title">Supervision des RDV</div>
+    <div class="page-sub">Cliquez sur un RDV pour l'ouvrir et le valider.</div>
+
+    {% set a_valider = rdvs | selectattr('statut','eq','reserve') | selectattr('email_prospect') | selectattr('enregistrement_path') | list %}
+    {% set tous_reserve = rdvs | selectattr('statut','eq','reserve') | list %}
+    {% set valides = rdvs | selectattr('statut','eq','valide') | list %}
+
+    <div class="tabs">
+        <button class="tab-btn" onclick="filtrer('tous', this)">
+            Tous <span class="tab-count">{{ rdvs | length }}</span>
+        </button>
+        <button class="tab-btn active" onclick="filtrer('reserve', this)">
+            En attente <span class="tab-count">{{ tous_reserve | length }}</span>
+        </button>
+        <button class="tab-btn" onclick="filtrer('valide', this)">
+            Validés <span class="tab-count">{{ valides | length }}</span>
+        </button>
+    </div>
+
+    <div class="table-wrap">
+        {% if rdvs %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Agent</th>
+                    <th>Contact</th>
+                    <th>Société prospect</th>
+                    <th>Date RDV</th>
+                    <th>Statut</th>
+                    <th>Enreg.</th>
+                    <th>Résultat</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for r in rdvs %}
+            <tr class="clickable"
+                data-statut="{{ r.statut }}"
+                id="row-{{ r.id }}"
+                onclick="window.location='/partenaire/mes-rdv?rdv_id={{ r.id }}&from=supervision'">
+                <td>
+                    <strong>{{ r.agent_prenom or '—' }}</strong>
+                    {% if r.agent_nom %}<span style="color:#888;font-size:12px"> {{ r.agent_nom }}</span>{% endif %}
+                </td>
+                <td>
+                    <div style="font-weight:600;">{{ r.prenom_contact or '' }} {{ r.nom_contact or '—' }}</div>
+                    {% if r.email_prospect %}
+                    <div style="font-size:11px;color:#888;">{{ r.email_prospect }}</div>
+                    {% endif %}
+                    {% if r.tel_portable or r.tel_fixe %}
+                    <div style="font-size:11px;color:#888;">{{ r.tel_portable or r.tel_fixe }}</div>
+                    {% endif %}
+                </td>
+                <td style="font-weight:600;">{{ r.nom_societe_prospect or '—' }}</td>
+                <td style="white-space:nowrap;">
+                    {% if r.date_rdv %}
+                    {{ r.date_rdv[8:10] }}/{{ r.date_rdv[5:7] }}/{{ r.date_rdv[0:4] }}
+                    {% endif %}
+                    <div style="font-size:11px;color:#888;">{{ r.heure_rdv or '' }}</div>
+                </td>
+                <td>
+                    {% if r.statut == 'reserve' %}
+                        <span class="badge badge-reserve">En attente</span>
+                        {% if not r.email_prospect or not r.enregistrement_path %}
+                        <div style="font-size:10px;color:#e65100;margin-top:3px;">
+                            {% if not r.email_prospect %}⚠ email manquant{% endif %}
+                            {% if not r.enregistrement_path %}⚠ enreg. manquant{% endif %}
+                        </div>
+                        {% endif %}
+                    {% elif r.statut == 'valide' %}
+                        <span class="badge badge-valide">Validé</span>
+                    {% else %}
+                        <span class="badge">{{ r.statut }}</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if r.enregistrement_path %}
+                    <span class="rec-ok">✓</span>
+                    {% else %}
+                    <span class="rec-no">—</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if r.resultat == 'refus' %}
+                        <span class="badge badge-refus">Refus</span>
+                    {% elif r.resultat == 'vendu' %}
+                        <span class="badge badge-vendu">Vendu</span>
+                    {% elif r.resultat == 'paye' %}
+                        <span class="badge badge-paye">Payé</span>
+                    {% else %}
+                        <span style="color:#ccc;font-size:12px;">—</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if r.statut == 'reserve' %}
+                    <button class="btn-ouvrir">Ouvrir →</button>
+                    {% elif r.statut == 'valide' %}
+                    <span style="color:#2e7d32;font-size:12px;font-weight:700;">✓</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <div class="empty-state" id="empty-msg" style="display:none;">
+            Aucun RDV dans ce filtre.
+        </div>
+        {% else %}
+        <div class="empty-state">Aucun RDV pour le moment.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function filtrer(mode, btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const rows = document.querySelectorAll('tbody tr');
+    let visible = 0;
+    rows.forEach(row => {
+        const statut = row.dataset.statut;
+        let show = false;
+        if (mode === 'tous')    show = true;
+        else if (mode === 'reserve') show = statut === 'reserve';
+        else if (mode === 'valide')  show = statut === 'valide';
+        row.style.display = show ? '' : 'none';
+        if (show) visible++;
+    });
+    const emptyMsg = document.getElementById('empty-msg');
+    if (emptyMsg) emptyMsg.style.display = visible === 0 ? '' : 'none';
+}
+
+// Afficher par défaut les "En attente"
+document.addEventListener('DOMContentLoaded', () => filtrer('reserve', document.querySelector('.tab-btn.active')));
+</script>
+{% endblock %}

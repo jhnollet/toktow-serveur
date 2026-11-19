@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Listing Éloïse — TOKTOW{% endblock %}
+{% block body_class %}body-call1{% endblock %}
+{% block header_class %}header-call1{% endblock %}
+{% block screen_name %}CALL 1 — Listing Éloïse{% endblock %}
+
+{% block content %}
+<div class="recap-container">
+    <h1 class="page-title">Prospects contactés — campagne Éloïse</h1>
+
+    <div class="stats-grid" style="margin-bottom:24px;">
+        <div class="stat-card">
+            <div class="stat-val">{{ total }}</div>
+            <div class="stat-title">Prospects contactés</div>
+        </div>
+        <div class="stat-card stat-rdv">
+            <div class="stat-val">{{ total_clics }}</div>
+            <div class="stat-title">Ont cliqué l'offre 50 premiers</div>
+        </div>
+    </div>
+
+    <table style="width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden;">
+        <thead>
+            <tr style="background:#2C2C2A;color:#fff;text-align:left;">
+                <th style="padding:10px 12px;">Commerce</th>
+                <th style="padding:10px 12px;">Ville</th>
+                <th style="padding:10px 12px;">Téléphone</th>
+                <th style="padding:10px 12px;">Envoyé par</th>
+                <th style="padding:10px 12px;">Date d'envoi</th>
+                <th style="padding:10px 12px;">A cliqué l'offre</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in prospects %}
+            <tr style="border-bottom:1px solid #eee;">
+                <td style="padding:10px 12px;">{{ p.nom_agence }}</td>
+                <td style="padding:10px 12px;">{{ p.ville or '' }}</td>
+                <td style="padding:10px 12px;">{{ p.tel or '' }}</td>
+                <td style="padding:10px 12px;">{{ p.agent_nom or '' }}</td>
+                <td style="padding:10px 12px;">{{ p.date_appel or '' }}</td>
+                <td style="padding:10px 12px;">
+                    {% if p.decroche_direct %}
+                        <span style="color:#b8860b;font-weight:700;" title="Décroché en direct par un humain, pas de répondeur — aucun SMS envoyé">📞 Décroché en direct — pas de SMS</span>
+                    {% elif p.a_clique %}
+                        <span style="color:#1a8a3c;font-weight:700;">✅ Oui — #{{ p.position }}/50</span>
+                    {% else %}
+                        <span style="color:#999;">—</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" style="padding:20px;text-align:center;color:#999;">Aucun prospect contacté pour l'instant.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

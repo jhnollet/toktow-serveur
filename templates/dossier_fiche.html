@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}{{ d.nom }} — Dossier démo{% endblock %}
+{% block screen_name %}DOSSIER DÉMO{% endblock %}
+{% block content %}
+<style>
+.df{max-width:980px;margin:22px auto;padding:0 14px}
+.df h1{font-size:22px;font-weight:800;color:#185FA5}
+.df .sous{color:#555;font-size:14px;margin:2px 0 12px}
+.df .card{background:#fff;border-radius:12px;box-shadow:0 1px 8px rgba(0,0,0,.08);padding:16px 18px;margin-bottom:14px}
+.df .card h2{font-size:14px;text-transform:uppercase;letter-spacing:.4px;color:#555;margin-bottom:10px}
+.df label{display:block;font-size:13px;font-weight:700;margin:10px 0 3px;color:#333}
+.df input[type=text],.df input[type=url],.df textarea,.df select{width:100%;padding:9px 10px;border:1px solid #ccc;border-radius:8px;font-size:15px;box-sizing:border-box}
+.df .grille{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media(max-width:700px){.df .grille{grid-template-columns:1fr}}
+.df .btn{display:inline-block;padding:10px 18px;border:0;border-radius:9px;font-weight:800;font-size:15px;cursor:pointer;text-decoration:none}
+.df .b1{background:#185FA5;color:#fff}.df .b2{background:#fff;border:1px solid #185FA5;color:#185FA5}.df .b3{background:#166534;color:#fff}
+.df .zone{border:2px dashed #9bb7d6;border-radius:12px;padding:16px;text-align:center;color:#456;background:#f6faff;cursor:pointer}
+.df .zone.sur{background:#e3f0ff}
+.df .vignettes{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.df .vig{width:120px;font-size:11px;color:#555;text-align:center}
+.df .vig img{width:120px;height:90px;object-fit:cover;border-radius:8px;border:1px solid #ddd;display:block}
+.df .vig .pdf{width:120px;height:90px;border-radius:8px;border:1px solid #ddd;display:flex;align-items:center;justify-content:center;background:#fafafa;font-weight:800;color:#9b1c1c}
+.df .vig button{border:0;background:none;color:#9b1c1c;cursor:pointer;font-size:11px}
+.df .msg{margin-top:8px;font-size:13px}
+.df .recap{background:#f5f7fa;border-radius:10px;padding:10px 14px;font-size:14px}
+</style>
+<div class="df">
+  <div><a href="/dossiers" style="font-size:14px">← Tous les dossiers</a></div>
+  <h1>{{ d.nom }}</h1>
+  <div class="sous">{{ d.type }} · {{ d.ville }} {{ d.cp }} · {{ d.tel }}</div>
+  <div class="card recap">
+    {% if d.google %}<a class="btn b2" href="{{ d.google }}" target="_blank" rel="noopener">📍 Ouvrir la fiche Google</a>{% endif %}
+    &nbsp;<span style="font-size:13px">Tri automatique : <b>{{ d.etat_site_auto }}</b>{% if d.site_auto %} · {% if d.site_auto.lower().startswith(("http://","https://")) %}<a href="{{ d.site_auto }}" target="_blank" rel="noopener">{{ d.site_auto }}</a>{% else %}{{ d.site_auto }}{% endif %}{% endif %}</span>
+  </div>
+
+  <form method="post" action="/dossiers/{{ d.id }}/enregistrer" class="card">
+    <h2>1 · Ses sites et liens</h2>
+    <label>A-t-il un site à lui (pas Facebook, pas une plateforme) ?</label>
+    <select name="site_perso"><option value="">— à choisir —</option>
+      <option value="oui" {{ 'selected' if d.site_perso=='oui' }}>Oui, il a son propre site</option>
+      <option value="non" {{ 'selected' if d.site_perso=='non' }}>Non, pas de site à lui</option></select>
+    <div class="grille">
+      <div><label>Adresse de son site</label><input type="url" name="site_url" value="{{ d.site_url }}" placeholder="https://…"></div>
+      <div><label>Facebook</label><input type="url" name="facebook" value="{{ d.facebook }}" placeholder="https://…"></div>
+      <div><label>Instagram</label><input type="url" name="instagram" value="{{ d.instagram }}" placeholder="https://…"></div>
+      <div><label>TikTok</label><input type="url" name="tiktok" value="{{ d.tiktok }}" placeholder="https://www.tiktok.com/@…"></div>
+      <div><label>&nbsp;</label><label style="font-weight:normal"><input type="checkbox" name="sans_instagram" value="1" {{ 'checked' if d.sans_instagram }}> Pas d'Instagram (cherché, rien trouvé)</label><br><label style="font-weight:normal"><input type="checkbox" name="sans_tiktok" value="1" {{ 'checked' if d.sans_tiktok }}> Pas de TikTok (cherché, rien trouvé)</label></div>
+      <div><label>Uber Eats</label><input type="url" name="ubereats" value="{{ d.ubereats }}" placeholder="https://…"></div>
+      <div><label>Takeaway</label><input type="url" name="takeaway" value="{{ d.takeaway }}" placeholder="https://…"></div>
+      <div><label>Deliveroo</label><input type="url" name="deliveroo" value="{{ d.deliveroo }}" placeholder="https://…"></div>
+    </div>
+    <label>Autres liens utiles</label><textarea name="autres_liens" rows="2">{{ d.autres_liens }}</textarea>
+    <label>Horaires (tels que sur Google)</label><textarea name="horaires" rows="3" placeholder="Lundi : 11h30-14h30 …">{{ d.horaires }}</textarea>
+    <label>Remarques</label><textarea name="notes" rows="3">{{ d.notes }}</textarea>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input type="checkbox" name="pret" value="1" {{ 'checked' if d.statut=='pret' }}> ✅ Dossier prêt (j'ai tout mis : logo, carte, images)</label>
+    <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn b1" type="submit">Enregistrer</button>
+      <button class="btn b3" type="submit" name="aller" value="suivant">Enregistrer et passer au suivant →</button>
+    </div>
+  </form>
+
+  {% for g, nom in genres.items() %}
+  <div class="card">
+    <h2>{{ loop.index + 1 }} · {{ nom }} <span style="font-weight:400;text-transform:none">({{ par_genre[g]|length }})</span></h2>
+    <div class="zone" data-genre="{{ g }}" tabindex="0">
+      Cliquez ici (vous pouvez en choisir <b>plusieurs d'un coup</b>), ou glissez-les, ou <b>collez une capture (Ctrl+V)</b><br><small>Déposez les captures et les PDF <b>tels quels : inutile de découper les photos</b> · JPG, PNG, WEBP, GIF ou PDF · 15 Mo max par fichier</small>
+      <input type="file" multiple accept="image/*,.pdf" style="display:none">
+    </div>
+    <div class="msg" id="msg-{{ g }}"></div>
+    <div class="vignettes">
+      {% for f in par_genre[g] %}
+      <div class="vig">
+        {% if f.fichier.endswith('.pdf') %}<a href="/dossiers/{{ d.id }}/fichier/{{ f.id }}" target="_blank"><div class="pdf">PDF</div></a>
+        {% else %}<a href="/dossiers/{{ d.id }}/fichier/{{ f.id }}" target="_blank"><img src="/dossiers/{{ d.id }}/fichier/{{ f.id }}" alt="" loading="lazy"></a>{% endif %}
+        <form method="post" action="/dossiers/{{ d.id }}/fichier/{{ f.id }}/supprimer" onsubmit="return confirm('Supprimer ce fichier ?')"><button>✕ supprimer</button></form>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+
+  <form method="post" action="/dossiers/{{ d.id }}/plats" class="card" id="plats">
+    <h2>{{ genres|length + 2 }} · Les 10 plats à montrer en premier</h2>
+    <p style="font-size:13px;color:#555;margin-bottom:8px">Choisissez les <b>10 plats les plus parlants</b> de sa carte (les plus vendus, les plus appétissants). Le <b>prix</b> doit être celui de sa carte (ou de Uber Eats / Takeaway s'il y est). La <b>photo</b> est <b>facultative</b> : laissez « sans photo » si vous n'avez pas d'image à part, je choisirai les photos dans vos captures et PDF.</p>
+    <datalist id="cats"><option value="Pizzas"><option value="Pâtes"><option value="Burgers"><option value="Kebab"><option value="Salades"><option value="Entrées"><option value="Plats"><option value="Desserts"><option value="Boissons"></datalist>
+    <style>.plat{display:grid;grid-template-columns:28px 2.2fr 90px 1.3fr 1.6fr;gap:8px;align-items:center;border-top:1px solid #eee;padding:6px 0}
+    .plat input,.plat select{width:100%;padding:8px;border:1px solid #ccc;border-radius:8px;font-size:14px;box-sizing:border-box}
+    .plat .n{font-weight:800;color:#185FA5}.plat-tete{display:grid;grid-template-columns:28px 2.2fr 90px 1.3fr 1.6fr;gap:8px;font-size:12px;font-weight:700;color:#555}
+    @media(max-width:760px){.plat,.plat-tete{grid-template-columns:24px 1fr 80px}.plat select,.plat input[name^=cat_]{grid-column:2 / 4}.plat-tete{display:none}}</style>
+    <div class="plat-tete"><span></span><span>Nom du plat</span><span>Prix €</span><span>Catégorie</span><span>Photo</span></div>
+    {% for i in range(1, nb_plats + 1) %}{% set p = plats.get(i) %}
+    <div class="plat">
+      <span class="n">{{ i }}</span>
+      <input type="text" name="nom_{{ i }}" value="{{ p.nom if p else '' }}" maxlength="80" placeholder="Nom du plat">
+      <input type="text" inputmode="decimal" name="prix_{{ i }}" value="{{ ('%.2f'|format(p.prix)).replace('.', ',') if p and p.prix else '' }}" placeholder="12,50">
+      <input type="text" name="cat_{{ i }}" list="cats" value="{{ p.categorie if p else '' }}" maxlength="40" placeholder="Pizzas…">
+      <select name="photo_{{ i }}"><option value="">— sans photo —</option>
+        {% for im in images %}<option value="{{ im.id }}" {{ 'selected' if p and p.fichier_id == im.id }}>{{ genres[im.genre] }} · {{ im.nom_origine }}</option>{% endfor %}</select>
+    </div>
+    {% endfor %}
+    <div style="margin-top:12px"><button class="btn b1" type="submit">Enregistrer les plats</button></div>
+  </form>
+
+  <form method="post" action="/dossiers/{{ d.id }}/final" class="card" id="final">
+    <h2>{{ genres|length + 3 }} · Pour le produit final (profil complet)</h2>
+    <p style="font-size:13px;color:#555;margin-bottom:6px">Le profil complet du resto sera monté avec ça quand il demandera ses étiquettes. Déposez <b>toute la carte et toutes les images</b> dans les cadres plus haut, et ajoutez ici :</p>
+    <label>Toute la carte : collez le texte (noms, prix, ingrédients) — si vous l'avez</label>
+    <textarea name="carte_texte" rows="8" placeholder="Collez ici le texte de la carte (depuis son site, Facebook, Uber Eats…)">{{ d.carte_texte or '' }}</textarea>
+    <label>Présentation du resto (copiée de sa page Google ou Facebook)</label>
+    <textarea name="presentation" rows="3">{{ d.presentation or '' }}</textarea>
+    <label>Ce qu'il propose</label>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;font-size:15px">
+      <label style="font-weight:400;display:flex;gap:6px;align-items:center"><input type="checkbox" name="srv_emporter" value="1" {{ 'checked' if d.srv_emporter }}> À emporter</label>
+      <label style="font-weight:400;display:flex;gap:6px;align-items:center"><input type="checkbox" name="srv_livraison" value="1" {{ 'checked' if d.srv_livraison }}> Livraison</label>
+      <label style="font-weight:400;display:flex;gap:6px;align-items:center"><input type="checkbox" name="srv_surplace" value="1" {{ 'checked' if d.srv_surplace }}> Sur place</label>
+    </div>
+    <label>Livraison : zone, frais, minimum de commande (si indiqués)</label>
+    <input type="text" name="livraison_info" value="{{ d.livraison_info or '' }}" maxlength="1000" placeholder="Ex. Anderlues et environs, 2,50 €, minimum 15 €">
+    <div style="margin-top:12px"><button class="btn b1" type="submit">Enregistrer</button></div>
+  </form>
+</div>
+<script>
+(function(){
+  const DID = {{ d.id }};
+  async function envoyer(genre, files){
+    if(!files.length) return;
+    const msg = document.getElementById('msg-'+genre); msg.textContent = 'Envoi de '+files.length+' fichier(s)…';
+    const fd = new FormData(); fd.append('genre', genre);
+    for(const f of files) fd.append('fichiers', f, f.name || 'capture.png');
+    try{
+      const r = await fetch('/dossiers/'+DID+'/envoyer', {method:'POST', body:fd, headers:{'Accept':'application/json'}});
+      const j = await r.json();
+      msg.textContent = j.ok+' fichier(s) ajouté(s).'+(j.refus && j.refus.length ? ' Refusés : '+j.refus.join(' ; ') : '');
+      if(j.ok) setTimeout(()=>location.reload(), 600);
+    }catch(e){ msg.textContent = 'Échec de l’envoi, réessayez.'; }
+  }
+  let derniere = null;
+  document.querySelectorAll('.zone').forEach(z=>{
+    const inp = z.querySelector('input'), g = z.dataset.genre;
+    z.addEventListener('click', ()=>inp.click());
+    z.addEventListener('focus', ()=>{derniere = g});
+    z.addEventListener('mouseenter', ()=>{derniere = g});
+    inp.addEventListener('click', e=>e.stopPropagation());
+    inp.addEventListener('change', ()=>envoyer(g, inp.files));
+    z.addEventListener('dragover', e=>{e.preventDefault(); z.classList.add('sur')});
+    z.addEventListener('dragleave', ()=>z.classList.remove('sur'));
+    z.addEventListener('drop', e=>{e.preventDefault(); z.classList.remove('sur'); envoyer(g, e.dataTransfer.files)});
+  });
+  document.addEventListener('paste', e=>{
+    if(!derniere) return;
+    const fs = [...(e.clipboardData.files||[])]; if(fs.length){ e.preventDefault(); envoyer(derniere, fs); }
+  });
+})();
+</script>
+{% endblock %}

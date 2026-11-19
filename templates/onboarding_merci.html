@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Merci — HelloPass</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #0f1c2e 0%, #1a3a5c 100%);
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 20px;
+    padding: 48px 40px;
+    max-width: 480px;
+    text-align: center;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.2);
+  }
+  .check-circle {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    background: #1D9E75;
+    color: #fff;
+    font-size: 2.5rem;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 24px;
+  }
+  h1 { color: #1a3a5c; font-size: 1.6rem; margin-bottom: 12px; }
+  p { color: #6b7280; font-size: 0.95rem; line-height: 1.6; }
+  .highlight { color: #1D9E75; font-weight: 700; }
+  .footer { margin-top: 28px; font-size: 0.8rem; color: #9ca3af; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="check-circle">✓</div>
+  <h1>Merci {{ tok.prenom_contact }} !</h1>
+  <p>
+    Vos informations ont bien été reçues.<br><br>
+    Notre équipe va créer votre carte <span class="highlight">HelloPass</span>
+    dans les <strong>48 heures ouvrables</strong>.
+  </p>
+  <p style="margin-top:16px">
+    Vous recevrez un email dès que votre carte est prête.
+  </p>
+  <div class="footer">
+    HelloPass — Votre image digitale professionnelle<br>
+    MERCURE &amp; CO · Anvers, Belgium
+  </div>
+</div>
+</body>
+</html>

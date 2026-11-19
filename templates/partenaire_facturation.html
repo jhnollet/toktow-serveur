@@ -1,0 +1,611 @@
+{% extends "base.html" %}
+{% block title %}Facturation — TOKTOW{% endblock %}
+{% block screen_name %}FACTURATION{% endblock %}
+{% block header_class %}header-call2{% endblock %}
+{% block body_class %}body-call2{% endblock %}
+
+{% block nav %}
+<a href="/partenaire/agenda"      class="nav-link {% if '/agenda'      in request.url.path %}active{% endif %}">📅 Réservation</a>
+<a href="/partenaire/mes-rdv"     class="nav-link {% if '/mes-rdv'     in request.url.path %}active{% endif %}">✅ Mes RDV</a>
+{% if agent.est_superviseur %}
+<a href="/partenaire/supervision" class="nav-link {% if '/supervision' in request.url.path %}active{% endif %}">🔍 Supervision</a>
+<a href="/partenaire/equipe"      class="nav-link {% if '/equipe'      in request.url.path %}active{% endif %}">👥 Mon équipe</a>
+<a href="/partenaire/facturation" class="nav-link {% if '/facturation' in request.url.path %}active{% endif %}">💶 Facturation</a>
+{% endif %}
+{% endblock %}
+
+{% block extra_head %}
+<style>
+.fact-wrap { max-width:1200px; margin:0 auto; padding:20px; }
+
+/* Bannière lundi */
+.banner-lundi { border-radius:10px; padding:12px 20px; margin-bottom:20px; display:flex; align-items:center; gap:10px; font-size:13px; font-weight:600; }
+.banner-lundi.ok  { background:#d4edda; color:#155724; border:1px solid #c3e6cb; }
+.banner-lundi.nok { background:#fff3cd; color:#856404; border:1px solid #ffeeba; }
+
+/* Bande contrôle */
+.ctrl-band { background:linear-gradient(135deg,#1a1a2e,#2d2d5e); border-radius:12px; padding:16px 24px; margin-bottom:24px; color:#fff; display:flex; align-items:center; gap:24px; flex-wrap:wrap; }
+.ctrl-val  { font-size:22px; font-weight:700; }
+.ctrl-lbl  { font-size:10px; color:#a0aec0; }
+.ctrl-sep  { width:1px; height:44px; background:rgba(255,255,255,.15); }
+.pool-box  { background:rgba(255,255,255,.08); border-radius:8px; padding:10px 16px; }
+
+/* Cards */
+.card { background:#fff; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,.07); margin-bottom:20px; overflow:hidden; }
+.card-titre { padding:14px 20px; font-size:14px; font-weight:700; color:#1a1a2e; border-bottom:1px solid #f0f0f0; display:flex; justify-content:space-between; align-items:center; }
+
+/* Tableau semaines */
+table { width:100%; border-collapse:collapse; font-size:12px; }
+thead th { background:#f8f9fa; padding:9px 12px; text-align:left; font-size:10px; text-transform:uppercase; color:#888; border-bottom:2px solid #eee; white-space:nowrap; }
+tbody tr { border-bottom:1px solid #f5f5f5; }
+tbody tr:hover td { background:#fafbff; }
+tbody td { padding:9px 12px; vertical-align:middle; }
+.badge { padding:2px 8px; border-radius:10px; font-size:11px; font-weight:600; }
+.b-ok    { background:#d4edda; color:#155724; }
+.b-refus { background:#f8d7da; color:#721c24; }
+.b-wait  { background:#fff3cd; color:#856404; }
+.b-blue  { background:#cce5ff; color:#004085; }
+.b-grey  { background:#e2e8f0; color:#4a5568; }
+
+/* Infos centre */
+.centre-strip { padding:12px 20px; display:flex; gap:28px; flex-wrap:wrap; font-size:12px; border-bottom:1px solid #f0f0f0; background:#fafafa; }
+.centre-strip .lbl { font-size:10px; color:#aaa; }
+.centre-strip .val { font-weight:600; }
+
+/* Tableau RDVs */
+.date-fact-ok     { color:#28a745; font-weight:700; font-size:11px; }
+.date-fact-future { color:#0d6efd; font-size:11px; }
+.timeline { font-size:10px; color:#aaa; margin-top:1px; }
+.chk-rdv  { width:15px; height:15px; cursor:pointer; accent-color:#6f42c1; }
+.rec-ok   { color:#28a745; font-weight:700; }
+.rec-non  { color:#ddd; }
+
+/* GENIUS */
+.genius-wrap { margin:0 20px 20px; }
+.genius-btn {
+  width:100%; padding:16px; border:none; border-radius:10px; cursor:pointer;
+  background:linear-gradient(135deg,#c0392b,#8b0000,#b8860b);
+  color:#f1c40f; font-size:15px; font-weight:700; letter-spacing:.3px;
+  box-shadow:0 4px 15px rgba(139,0,0,.4);
+  transition:transform .15s, box-shadow .15s;
+  border:1.5px solid #f1c40f;
+}
+.genius-btn:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(139,0,0,.55); }
+.genius-tagline { text-align:center; font-size:11px; color:#888; margin-top:6px; font-style:italic; }
+.genius-result {
+  display:none; margin-top:14px;
+  background:linear-gradient(135deg,#f5f0ff,#ede9fe);
+  border:1.5px solid #a855f7; border-radius:10px; padding:16px 20px;
+}
+.genius-result .titre { font-size:13px; font-weight:700; color:#6f42c1; margin-bottom:10px; }
+.genius-lot { display:inline-flex; align-items:center; gap:8px; background:#fff; border-radius:8px; padding:8px 14px; margin:4px; box-shadow:0 1px 4px rgba(0,0,0,.08); font-size:12px; }
+.genius-lot .niveau { font-weight:700; color:#6f42c1; }
+.genius-lot .mont   { font-weight:700; color:#28a745; font-size:14px; }
+.genius-total { margin-top:12px; font-size:15px; font-weight:700; color:#1a1a2e; }
+.genius-total span { color:#28a745; font-size:20px; }
+
+/* Formulaire */
+.fact-form { padding:16px 20px; }
+.fact-form label { font-size:12px; font-weight:600; color:#555; display:block; margin-bottom:4px; }
+.fact-form input { width:100%; padding:10px 14px; border:1.5px solid #ddd; border-radius:7px; font-size:14px; box-sizing:border-box; }
+.fact-form input:focus { border-color:#6f42c1; outline:none; }
+.btn-emettre { width:100%; padding:13px; background:linear-gradient(135deg,#28a745,#1e7e34); color:#fff; border:none; border-radius:8px; font-size:15px; font-weight:700; cursor:pointer; margin-top:14px; }
+.btn-emettre:disabled { background:#ccc; cursor:not-allowed; }
+.sel-info { background:#f8f9fa; border-radius:7px; padding:10px 14px; margin-bottom:14px; font-size:12px; color:#555; }
+
+/* Règles rappel / composition lots */
+.regles-box { background:#f8f9fa; border-radius:8px; padding:12px 16px; margin:0 20px 16px; font-size:12px; color:#555; line-height:1.9; }
+.lots-table { width:100%; border-collapse:collapse; font-size:12px; margin-top:10px; table-layout:fixed; }
+.lots-table col.col-niv   { width:18%; }
+.lots-table col.col-comp  { width:44%; }
+.lots-table col.col-lot   { width:19%; }
+.lots-table col.col-rdv   { width:19%; }
+.lots-table th { background:#1a1a2e; color:#fff; padding:8px 12px; font-size:10px; text-transform:uppercase; text-align:left; }
+.lots-table th.th-num { text-align:right; }
+.lots-table td { padding:9px 12px; border-bottom:1px solid #eee; vertical-align:middle; }
+.lots-table tr:hover td { background:#fafbff; }
+.lots-table .niv-standard   { font-weight:700; color:#856404; }
+.lots-table .niv-performant { font-weight:700; color:#0056b3; }
+.lots-table .niv-expert     { font-weight:700; color:#5a2d82; }
+.lots-table .niv-elite      { font-weight:700; color:#155724; }
+.lots-table .prix-lot { font-weight:700; font-size:14px; color:#1a1a2e; text-align:right; font-variant-numeric:tabular-nums; }
+.lots-table .prix-rdv { font-weight:700; font-size:12px; color:#28a745; text-align:right; font-variant-numeric:tabular-nums; }
+/* Illustration GENIUS */
+.genius-illus { background:#f0fff4; border:1.5px solid #86efac; border-radius:10px; padding:16px 20px; margin-top:14px; font-size:11px; display:flex; gap:20px; align-items:center; overflow:visible; }
+.genius-illus .gi-body  { flex:1; min-width:0; }
+.genius-illus .gi-titre { font-weight:700; color:#155724; margin-bottom:6px; font-size:13px; }
+.genius-illus .gi-pool  { color:#555; margin-bottom:8px; }
+.genius-illus .gi-lots  { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px; }
+.genius-illus .gi-lot   { background:#fff; border:1px solid #86efac; border-radius:6px; padding:4px 10px; font-weight:600; }
+.genius-illus .gi-total { font-weight:700; color:#28a745; font-size:15px; }
+.genius-illus .gi-vs    { color:#c0392b; font-size:11px; margin-top:6px; line-height:1.6; }
+.genius-illus .gi-confiance { margin-top:8px; font-style:italic; font-weight:700; color:#155724; font-size:12px; }
+/* ── Bonhomme GENIUS SVG ── */
+@keyframes brain-pulse { 0%{filter:drop-shadow(0 0 6px #c44dff) drop-shadow(0 0 12px #ff6b9d)} 100%{filter:drop-shadow(0 0 14px #c44dff) drop-shadow(0 0 22px #ff6b9d) drop-shadow(0 0 8px #ffaa00)} }
+@keyframes eye-glow    { 0%{filter:drop-shadow(0 0 3px #00e5cc)} 100%{filter:drop-shadow(0 0 8px #00e5cc) drop-shadow(0 0 14px #7fffd4)} }
+.gc-svg { flex-shrink:0; width:120px; height:220px; animation:none; }
+.gc-svg .brain { animation:brain-pulse 1.8s ease-in-out infinite alternate; }
+.gc-svg .eyes  { animation:eye-glow   1.8s ease-in-out infinite alternate; }
+
+/* GENIUS 3 blocs */
+.genius-bloc { margin-top:12px; border-radius:8px; padding:12px 16px; font-size:12px; }
+.genius-bloc-lots    { background:#f0fdf4; border:1.5px solid #86efac; }
+.genius-bloc-report  { background:#fef3c7; border:1.5px solid #fcd34d; }
+.genius-bloc-attente { background:#eff6ff; border:1.5px solid #93c5fd; }
+.genius-bloc-titre   { font-weight:700; font-size:13px; margin-bottom:8px; }
+
+/* Historique */
+.histo-table th { background:#f8f9fa; padding:8px 12px; font-size:10px; text-transform:uppercase; color:#888; border-bottom:2px solid #eee; }
+.histo-table td { padding:9px 12px; border-bottom:1px solid #f5f5f5; font-size:12px; }
+.statut-emise { color:#856404; font-weight:600; }
+.statut-payee { color:#155724; font-weight:700; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="fact-wrap">
+
+  <!-- Bannière jour -->
+  {% if is_monday %}
+  <div class="banner-lundi ok">✅ Aujourd'hui est lundi — Votre espace de facturation est ouvert.</div>
+  {% else %}
+  <div class="banner-lundi nok">⏳ La facturation est disponible uniquement le lundi. Consultez vos statistiques ci-dessous.</div>
+  {% endif %}
+
+  <!-- Bande contrôle semaine -->
+  {% set pool_autres = (pool|length) - (semaines[0].facturables if semaines else 0) %}
+  <div class="ctrl-band">
+    <div>
+      <div style="font-size:12px;font-weight:700;color:#a0aec0;">VOTRE FACTURATION</div>
+      <div style="font-size:13px;color:#fff;font-weight:600;">{{ centre.nom_societe }}</div>
+    </div>
+    <div class="ctrl-sep"></div>
+    <div style="text-align:center"><div class="ctrl-val">{{ semaines[0].total if semaines else 0 }}</div><div class="ctrl-lbl">RDV validés (sem.)</div></div>
+    <div style="text-align:center"><div class="ctrl-val" style="color:#68d391">{{ nb_ventes }}</div><div class="ctrl-lbl">Ventes OK</div></div>
+    <div style="text-align:center"><div class="ctrl-val" style="color:#fc8181">{{ nb_refus }}</div><div class="ctrl-lbl">Refus</div></div>
+    <div style="text-align:center"><div class="ctrl-val" style="color:#f6ad55">{{ semaines[0].en_attente if semaines else 0 }}</div><div class="ctrl-lbl">En attente</div></div>
+    <div class="ctrl-sep"></div>
+    <div class="pool-box">
+      <div style="font-size:11px;color:#a0aec0;margin-bottom:4px;">Pool facturable total</div>
+      <div style="font-size:26px;font-weight:700;color:#63b3ed;">{{ pool|length }}</div>
+      {% if pool %}
+      <div style="font-size:11px;margin-top:2px;color:#68d391;">{{ nb_ventes }}v + {{ nb_refus }}r disponibles</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Infos centre -->
+  <div class="card">
+    <div class="card-titre">Informations de facturation</div>
+    <div class="centre-strip">
+      <div><div class="lbl">Société</div><div class="val">{{ centre.nom_societe or '—' }}</div></div>
+      <div><div class="lbl">Responsable</div><div class="val">{{ centre.prenom_responsable or '' }} {{ centre.nom_responsable or '' }}</div></div>
+      <div><div class="lbl">Adresse</div><div class="val">{{ centre.adresse_rue or '—' }}, {{ centre.adresse_cp or '' }} {{ centre.adresse_ville or '' }}</div></div>
+      {% if centre.num_tva %}<div><div class="lbl">N° TVA</div><div class="val">{{ centre.num_tva }}</div></div>{% endif %}
+      {% if centre.num_rc  %}<div><div class="lbl">N° RC</div><div class="val">{{ centre.num_rc }}</div></div>{% endif %}
+      <div><div class="lbl">Email</div><div class="val">{{ centre.email or '—' }}</div></div>
+    </div>
+  </div>
+
+  <!-- Tableau hebdomadaire -->
+  <div class="card">
+    <div class="card-titre">Suivi par semaine</div>
+    <table>
+      <thead><tr><th>Sem.</th><th>Période</th><th>RDV validés</th><th>Ventes OK</th><th>Refus</th><th>En attente</th><th>Facturables</th><th>Facturé</th></tr></thead>
+      <tbody>
+      {% if semaines %}
+        {% for s in semaines %}
+        <tr>
+          <td><strong>S{{ s.sem_num|int }}</strong></td>
+          <td style="color:#888">{{ s.sem_debut[8:10] }}/{{ s.sem_debut[5:7] }} → {{ s.sem_fin[8:10] }}/{{ s.sem_fin[5:7] }}</td>
+          <td>{{ s.total }}</td>
+          <td><span class="badge b-ok">✅ {{ s.ventes_ok }}</span></td>
+          <td><span class="badge b-refus">✗ {{ s.refus }}</span></td>
+          <td>{% if s.en_attente > 0 %}<span class="badge b-wait">⏳ {{ s.en_attente }}</span>{% else %}<span style="color:#ccc">—</span>{% endif %}</td>
+          <td>{% if s.facturables > 0 %}<span class="badge b-blue">{{ s.facturables }}</span>{% else %}<span style="color:#ccc">—</span>{% endif %}</td>
+          <td>{% if s.factures > 0 %}<span class="badge b-grey">{{ s.factures }} soldé{% if s.factures>1 %}s{% endif %}</span>{% else %}<span style="color:#ccc">—</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      {% else %}
+        <tr><td colspan="8" style="text-align:center;padding:30px;color:#aaa">Aucun RDV validé pour le moment.</td></tr>
+      {% endif %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pool facturable -->
+  {% if pool %}
+  <div class="card">
+    <div class="card-titre">
+      Pool facturable — {{ pool|length }} RDV disponible{% if pool|length > 1 %}s{% endif %}
+      <span style="font-size:11px;color:#aaa;font-weight:400;">{{ nb_ventes }} ventes OK + {{ nb_refus }} refus</span>
+    </div>
+
+    {% if agent.est_superviseur %}
+<a href="/partenaire/supervision" class="nav-link {% if '/supervision' in request.url.path %}active{% endif %}">🔍 Supervision</a>
+    <!-- 1. GENIUS EN PREMIER -->
+    <div class="genius-wrap">
+      <button class="genius-btn" onclick="geniusSelection()">
+        <img src="/static/genius.png" style="width:32px;vertical-align:middle;margin-right:8px;"> GENIUS, donne-moi ma meilleure combinaison de facturation !
+      </button>
+      <div class="genius-tagline">GENIUS analyse votre pool et vous propose instantanément la combinaison la plus avantageuse.</div>
+
+      <!-- Résultat GENIUS — caché jusqu'au clic -->
+      <div class="genius-result" id="genius-result">
+
+        <!-- PROPOSITION (visible après clic GENIUS, masquée après OUI) -->
+        <div id="genius-proposal">
+          <div class="titre"><img src="/static/genius.png" style="width:28px;vertical-align:middle;margin-right:6px;"> GENIUS a analysé votre pool — voici sa proposition :</div>
+
+          <div class="genius-bloc genius-bloc-lots" id="genius-bloc-lots">
+            <div class="genius-bloc-titre">✅ Meilleure combinaison détectée</div>
+            <div id="genius-lots"></div>
+            <div class="genius-total" style="margin-top:8px;">Total facturable : <span id="genius-total-val"></span></div>
+            <div style="display:flex;gap:10px;margin-top:14px;align-items:center;flex-wrap:wrap;" id="genius-oui-non">
+              <span style="font-size:12px;color:#555;font-weight:600;">Acceptez-vous cette proposition ?</span>
+              <button onclick="acceptGenius()" style="padding:7px 20px;background:linear-gradient(135deg,#28a745,#1e7e34);color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer;">✅ OUI — Appliquer</button>
+              <button onclick="refuseGenius()" style="padding:7px 20px;background:#e9ecef;color:#555;border:1px solid #ccc;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;">✗ NON — Je choisis moi-même</button>
+            </div>
+          </div>
+
+          <div class="genius-bloc genius-bloc-report" id="genius-bloc-report" style="display:none;">
+            <div class="genius-bloc-titre">🔄 À reporter semaine prochaine</div>
+            <div id="genius-report-txt"></div>
+          </div>
+          <div class="genius-bloc genius-bloc-attente" id="genius-bloc-attente" style="display:none;">
+            <div class="genius-bloc-titre">⏳ Refus en attente TOKTOW</div>
+            <div id="genius-attente-txt"></div>
+          </div>
+        </div>
+
+        <!-- CONFIRMATION (visible après OUI, remplace la proposition sur place) -->
+        <div id="genius-confirm-band" style="display:none;background:linear-gradient(135deg,#f0fdf4,#d1fae5);border:2px solid #34d399;border-radius:10px;padding:18px 22px;">
+          <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+            <img src="/static/genius.png" style="width:52px;flex-shrink:0;">
+            <div style="flex:1;">
+              <div id="genius-confirm-titre" style="font-size:17px;font-weight:800;color:#065f46;"></div>
+              <div id="genius-confirm-detail" style="font-size:13px;color:#047857;margin-top:4px;"></div>
+              <div id="genius-confirm-suite" style="font-size:12px;color:#374151;"></div>
+              <div style="font-size:12px;color:#6b7280;margin-top:6px;">Les RDVs sont cochés ci-dessous. Saisissez votre N° de facture et cliquez sur <strong>Émettre</strong>.</div>
+            </div>
+            <div style="text-align:right;flex-shrink:0;">
+              <div id="genius-confirm-montant" style="font-size:36px;font-weight:900;color:#065f46;font-variant-numeric:tabular-nums;white-space:nowrap;"></div>
+              <div id="genius-confirm-total" style="font-size:12px;color:#047857;margin-top:2px;"></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Composition des lots -->
+    <div class="regles-box">
+      <strong>Composition des lots</strong> — Par lot de 5 RDVs &nbsp;|&nbsp; Facturation le lundi uniquement<br>
+      Timing S+1 : RDV pris <strong>sem 20</strong> → RDV effectué <strong>sem 21</strong> → facturable <strong>lundi sem 22</strong> → à partir de là, paiement toutes les semaines.
+      <table class="lots-table" style="margin-top:10px;">
+        <thead><tr><th>Niveau</th><th>Composition</th><th class="th-num">Total lot</th><th class="th-num">Prix / RDV</th></tr></thead>
+        <tbody>
+          <tr><td class="niv-standard">🟨 Standard</td>  <td>2 RDV ventes OK + 3 RDV refus</td><td class="prix-lot"> 50 €</td><td class="prix-rdv">10 € / RDV</td></tr>
+          <tr><td class="niv-performant">🟦 Performant</td><td>3 RDV ventes OK + 2 RDV refus</td><td class="prix-lot"> 65 €</td><td class="prix-rdv">13 € / RDV</td></tr>
+          <tr><td class="niv-expert">🟪 Expert</td>      <td>4 RDV ventes OK + 1 RDV refus</td><td class="prix-lot"> 85 €</td><td class="prix-rdv">17 € / RDV</td></tr>
+          <tr><td class="niv-elite">🟩 Elite</td>        <td>5 RDV ventes OK + 0 RDV refus</td><td class="prix-lot">110 €</td><td class="prix-rdv">22 € / RDV</td></tr>
+        </tbody>
+      </table>
+      <div class="genius-illus">
+        <img src="/static/genius.png" alt="GENIUS" style="width:85px;flex-shrink:0;">
+        <div class="gi-body">
+          <div class="gi-titre">Illustration GENIUS — exemple concret</div>
+          <div class="gi-pool">Pool disponible : <strong>5 ventes OK + 5 refus</strong> (10 RDVs)</div>
+          <div class="gi-lots">
+            <span class="gi-lot" style="color:#0056b3;">🟦 Lot Performant &nbsp; 3 RDV ventes + 2 RDV refus = 65 €</span>
+            <span style="font-size:16px;color:#aaa;">+</span>
+            <span class="gi-lot" style="color:#856404;">🟨 Lot Standard &nbsp; 2 RDV ventes + 3 RDV refus = 50 €</span>
+            <span style="font-size:16px;color:#aaa;">=</span>
+            <span class="gi-total">115 €</span>
+            <span style="font-size:11px;color:#155724;font-weight:700;">&nbsp;= 10 RDV facturés et payés en brut !!</span>
+          </div>
+          <div class="gi-vs">Vous auriez choisi 1 seul Lot Élite (5 ventes + 0 refus) = 110 € &nbsp;→&nbsp; vous auriez <strong>perdu 5 €</strong>.</div>
+          <div class="gi-confiance">Faites toujours confiance à votre GENIUS.</div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- 2. TABLEAU DES RDVs — en dessous, pour sélection manuelle après NON -->
+    <div id="rdv-table-wrap">
+
+      <!-- Header -->
+      <div id="rdv-table-header" style="border-top:2px solid #f0f0f0;padding:12px 16px 6px;font-size:12px;font-weight:700;color:#555;">
+        {% if agent.est_superviseur %}
+<a href="/partenaire/supervision" class="nav-link {% if '/supervision' in request.url.path %}active{% endif %}">🔍 Supervision</a>Sélection manuelle — cochez vos 5 RDVs :{% else %}Vos RDVs facturables :{% endif %}
+        <span id="sel-count-table" style="margin-left:8px;font-weight:700;color:#6f42c1;">0 sélectionné(s)</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            {% if agent.est_superviseur %}
+<a href="/partenaire/supervision" class="nav-link {% if '/supervision' in request.url.path %}active{% endif %}">🔍 Supervision</a><th style="width:36px"></th>{% endif %}
+            <th>Date RDV</th><th>Sem.</th><th>Résultat</th>
+            <th>Prospect / Société</th><th>Agent</th><th>Facturable depuis</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for r in pool %}
+        <tr id="pr-{{ r.id }}">
+          {% if agent.est_superviseur %}
+<a href="/partenaire/supervision" class="nav-link {% if '/supervision' in request.url.path %}active{% endif %}">🔍 Supervision</a>
+          <td style="text-align:center">
+            <input type="checkbox" class="chk-rdv" data-id="{{ r.id }}"
+                   data-type="{% if r.vente_ok %}vendu{% else %}refus{% endif %}"
+                   {% if not is_monday %}disabled{% endif %}
+                   onchange="onCheck(this)">
+          </td>
+          {% endif %}
+          <td>{{ r.date_rdv[8:10] }}/{{ r.date_rdv[5:7] }}/{{ r.date_rdv[:4] }}
+              <div class="timeline">{{ r.heure_rdv }}</div></td>
+          <td style="font-size:11px;color:#888">S{{ r.sem_num|int }}</td>
+          <td>{% if r.vente_ok %}<span class="badge b-ok">✅ Vendu</span>{% else %}<span class="badge b-refus">✗ Refus</span>{% endif %}
+              {% if r.resultat_at %}<div class="timeline">{{ r.resultat_at[:10] }}</div>{% endif %}</td>
+          <td><div style="font-weight:600">{{ r.nom_societe_prospect or '—' }}</div>
+              <div class="timeline">{{ r.prenom_contact or '' }} {{ r.nom_contact or '' }}</div></td>
+          <td style="font-size:11px">{{ r.agent_nom or '—' }}</td>
+          <td><span class="date-fact-ok">✅ {{ r.date_facturation[8:10] }}/{{ r.date_facturation[5:7] }}</span></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  {% else %}
+  <!-- Aucun LOT facturable : rappel règles -->
+  <div class="card" style="padding:24px 28px;">
+    <div style="font-size:14px;font-weight:700;color:#1a1a2e;margin-bottom:14px;">Aucun LOT facturable pour le moment.</div>
+    <div style="font-size:12px;color:#555;margin-bottom:6px;">
+      <strong>Rappel règles de facturation :</strong> &nbsp; Par lot de 5 RDV &nbsp;|&nbsp; Facturation <strong>le lundi uniquement</strong><br>
+      Timing S+1 : RDV pris <strong>sem 20</strong> → RDV effectué <strong>sem 21</strong> → facturable <strong>lundi sem 22</strong> → à partir de là, paiement toutes les semaines.<br>
+      Demandez à GENIUS quel est en cours le différent lot et choisissez le plus avantageux.
+    </div>
+    <table class="lots-table">
+      <colgroup><col class="col-niv"><col class="col-comp"><col class="col-lot"><col class="col-rdv"></colgroup>
+      <thead><tr><th>Niveau</th><th>Composition</th><th class="th-num">Total lot</th><th class="th-num">Prix / RDV</th></tr></thead>
+      <tbody>
+        <tr><td class="niv-standard">🟨 Lot Standard</td>  <td>2 RDV ventes OK &nbsp;+&nbsp; 3 RDV refus</td><td class="prix-lot"> 50 €</td><td class="prix-rdv">10 € / RDV</td></tr>
+        <tr><td class="niv-performant">🟦 Lot Performant</td><td>3 RDV ventes OK &nbsp;+&nbsp; 2 RDV refus</td><td class="prix-lot"> 65 €</td><td class="prix-rdv">13 € / RDV</td></tr>
+        <tr><td class="niv-expert">🟪 Lot Expert</td>      <td>4 RDV ventes OK &nbsp;+&nbsp; 1 RDV refus</td><td class="prix-lot"> 85 €</td><td class="prix-rdv">17 € / RDV</td></tr>
+        <tr><td class="niv-elite">🟩 Lot Elite</td>        <td>5 RDV ventes OK &nbsp;+&nbsp; 0 RDV refus</td><td class="prix-lot">110 €</td><td class="prix-rdv">22 € / RDV</td></tr>
+      </tbody>
+    </table>
+    <div class="genius-illus" style="margin-top:16px;">
+      <img src="/static/genius.png" alt="GENIUS" style="width:85px;flex-shrink:0;">
+      <div class="gi-body">
+        <div class="gi-titre">Illustration GENIUS — exemple concret</div>
+        <div class="gi-pool">Pool disponible : <strong>5 ventes OK + 5 refus</strong> (10 RDVs)</div>
+        <div class="gi-lots">
+          <span class="gi-lot" style="color:#0056b3;">🟦 Lot Performant &nbsp; 3 RDV ventes + 2 RDV refus = 65 €</span>
+          <span style="font-size:16px;color:#aaa;">+</span>
+          <span class="gi-lot" style="color:#856404;">🟨 Lot Standard &nbsp; 2 RDV ventes + 3 RDV refus = 50 €</span>
+          <span style="font-size:16px;color:#aaa;">=</span>
+          <span class="gi-total">115 €</span>
+          <span style="font-size:11px;color:#155724;font-weight:700;">&nbsp;= 10 RDV facturés et payés en brut !!</span>
+        </div>
+        <div class="gi-vs">Vous auriez choisi 1 seul Lot Élite (5 ventes + 0 refus) = 110 € &nbsp;→&nbsp; vous auriez <strong>perdu 5 €</strong>.</div>
+        <div class="gi-confiance">Faites toujours confiance à votre GENIUS.</div>
+      </div>
+    </div>
+    <div style="margin-top:20px;">
+      <button class="genius-btn" onclick="geniusSelection()">
+        <img src="/static/genius.png" style="width:32px;vertical-align:middle;margin-right:8px;"> GENIUS, donne-moi ma meilleure combinaison de facturation !
+      </button>
+      <div class="genius-tagline">Votre partenaire GENIUS analyse vos RDVs disponibles et vous propose instantanément la combinaison la plus avantageuse pour maximiser votre facture.</div>
+      <div id="genius-msg-nopool" style="display:none;margin-top:10px;padding:10px 14px;border-radius:7px;font-size:13px;text-align:center;"></div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Formulaire émission — toujours visible pour le superviseur -->
+  {% if agent.est_superviseur %}
+<a href="/partenaire/supervision" class="nav-link {% if '/supervision' in request.url.path %}active{% endif %}">🔍 Supervision</a>
+  <div class="card">
+    <div class="card-titre">💶 Émettre une facture</div>
+    {% if not pool %}
+    <div style="background:#fff3cd;border:1px solid #ffc107;border-radius:7px;padding:10px 14px;font-size:13px;color:#856404;margin-bottom:14px;">
+      ⏳ Aucun RDV facturable dans votre pool pour le moment. Le bouton sera actif dès que vous aurez des RDVs facturables sélectionnés.
+    </div>
+    {% endif %}
+    <div class="fact-form" style="margin-top:0;">
+      <div class="sel-info">
+        Saisissez votre numéro de facture une fois vos RDVs sélectionnés (multiple de 5). &nbsp;
+        <span id="sel-count" style="font-weight:700;color:#6f42c1;">0 sélectionné(s)</span>
+      </div>
+      <label>Numéro de facture</label>
+      <input type="text" id="num-facture" placeholder="Ex : FACT-2026-042" {% if not is_monday %}disabled title="Disponible uniquement le lundi"{% endif %}>
+      <button class="btn-emettre" id="btn-emettre" disabled onclick="emettreFacture()">
+        💶 Émettre ma facture
+      </button>
+      <div id="fact-msg" style="margin-top:12px;font-size:13px;text-align:center;display:none;padding:10px;border-radius:7px;"></div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Historique factures -->
+  {% if historique %}
+  <div class="card">
+    <div class="card-titre">Historique de vos factures</div>
+    <table class="histo-table">
+      <thead><tr><th>N° Facture</th><th>Date</th><th>Niveau</th><th>Composition</th><th>Montant</th><th>Statut</th><th></th></tr></thead>
+      <tbody>
+      {% for h in historique %}
+      <tr>
+        <td><strong>{{ h.num_facture }}</strong></td>
+        <td>{{ h.date_emission[8:10] }}/{{ h.date_emission[5:7] }}/{{ h.date_emission[:4] }}</td>
+        <td><span class="badge {% if h.niveau=='elite' or h.niveau=='expert' %}b-ok{% elif h.niveau=='performant' %}b-blue{% else %}b-grey{% endif %}">{{ h.niveau }}</span></td>
+        <td>{{ h.nb_vendus }}v + {{ h.nb_refus }}r</td>
+        <td><strong>{{ h.montant|int }}€</strong></td>
+        <td>{% if h.statut=="payee" %}<span class="statut-payee">💶 Payée</span>{% else %}<span class="statut-emise">📄 Émise</span>{% endif %}</td><td><a href="/partenaire/facture/{{ h.id }}" target="_blank" style="font-size:11px;color:#6f42c1;font-weight:700;text-decoration:none;">🖨️ PDF</a></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const IS_MONDAY  = {{ 'true' if is_monday else 'false' }};
+const POOL       = {{ pool | tojson }};
+const LOTS       = {{ lots_proposes | tojson }};
+const TOTAL_FACT = {{ total_fact }};
+const NOMS = {elite:'🟩 Lot Élite', expert:'🟪 Lot Expert', performant:'🟦 Lot Performant', standard:'🟨 Lot Standard'};
+
+let selected = [];
+
+function onCheck(chk) {
+    const id = parseInt(chk.dataset.id);
+    if (chk.checked) { if (!selected.includes(id)) selected.push(id); }
+    else             { selected = selected.filter(x => x !== id); }
+    updateUI();
+}
+
+function updateUI() {
+    const cnt = selected.length;
+    const sc  = document.getElementById('sel-count');
+    const sct = document.getElementById('sel-count-table');
+    if (sc)  sc.textContent  = cnt + ' sélectionné(s)';
+    if (sct) sct.textContent = cnt + ' sélectionné(s)';
+    const btn = document.getElementById('btn-emettre');
+    // Actif si lundi + au moins 5 RDVs + multiple de 5
+    if (btn) btn.disabled = !(IS_MONDAY && cnt >= 5 && cnt % 5 === 0);
+    document.querySelectorAll('.chk-rdv').forEach(c => {
+        const row = document.getElementById('pr-' + c.dataset.id);
+        if (row) row.style.background = c.checked ? '#f0f7ff' : '';
+    });
+}
+
+function geniusSelection() {
+    if (!LOTS || LOTS.length === 0) {
+        showMsg('⏳ Pas encore assez de RDVs facturables pour former un lot. GENIUS attend votre prochain lundi !', '#856404', '#fff3cd');
+        return;
+    }
+    const nb_ventes_pool   = POOL.filter(r => r.vente_ok).length;
+    const nb_refus_pool    = POOL.filter(r => !r.vente_ok).length;
+    const ventes_used      = LOTS.reduce((s, l) => s + l.nb_vendus, 0);
+    const refus_used       = LOTS.reduce((s, l) => s + l.nb_refus,  0);
+    const ventes_restantes = nb_ventes_pool - ventes_used;
+    const refus_restants   = nb_refus_pool  - refus_used;
+
+    document.getElementById('genius-lots').innerHTML = LOTS.map(l =>
+        '<div class="genius-lot"><span class="niveau">' + (NOMS[l.niveau]||l.niveau) + '</span>' +
+        '<span>' + l.nb_vendus + ' ventes + ' + l.nb_refus + ' refus</span>' +
+        '<span class="mont">' + l.montant + ' €</span></div>'
+    ).join('');
+    document.getElementById('genius-total-val').textContent = TOTAL_FACT + ' €';
+    document.getElementById('genius-oui-non').style.display  = 'flex';
+    document.getElementById('genius-proposal').style.display = 'block';
+    document.getElementById('genius-confirm-band').style.display = 'none';
+
+    const blocReport = document.getElementById('genius-bloc-report');
+    if (ventes_restantes > 0) {
+        document.getElementById('genius-report-txt').innerHTML =
+            '<strong>' + ventes_restantes + ' vente' + (ventes_restantes > 1 ? 's' : '') + ' OK</strong> ' +
+            'ne peuvent pas former un lot complet cette semaine.<br>' +
+            '<span style="color:#92400e;">Ces RDVs seront disponibles la semaine prochaine pour compléter un nouveau lot.</span>';
+        blocReport.style.display = 'block';
+    } else { blocReport.style.display = 'none'; }
+
+    const blocAttente = document.getElementById('genius-bloc-attente');
+    if (refus_restants > 0) {
+        document.getElementById('genius-attente-txt').innerHTML =
+            '<strong>' + refus_restants + ' refus</strong> restent en pool TOKTOW.<br>' +
+            '<span style="color:#1e40af;">Ils seront combinés avec vos prochaines ventes pour former de nouveaux lots.</span>';
+        blocAttente.style.display = 'block';
+    } else { blocAttente.style.display = 'none'; }
+
+    const res = document.getElementById('genius-result');
+    res.style.display = 'block';
+    res.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function acceptGenius() {
+    // Sélectionner TOUS les RDVs de TOUS les lots (une seule facture pour tout)
+    const used = new Set();
+    selected = [];
+    document.querySelectorAll('.chk-rdv').forEach(c => { c.checked = false; });
+
+    for (const lot of LOTS) {
+        let needV = lot.nb_vendus, needR = lot.nb_refus;
+        for (const rdv of POOL) {
+            if (used.has(rdv.id)) continue;
+            if (rdv.vente_ok && needV > 0) {
+                const chk = document.querySelector('.chk-rdv[data-id="'+rdv.id+'"]');
+                if (chk && !chk.disabled) { chk.checked = true; selected.push(rdv.id); used.add(rdv.id); needV--; }
+            } else if (!rdv.vente_ok && needR > 0) {
+                const chk = document.querySelector('.chk-rdv[data-id="'+rdv.id+'"]');
+                if (chk && !chk.disabled) { chk.checked = true; selected.push(rdv.id); used.add(rdv.id); needR--; }
+            }
+        }
+    }
+    updateUI();
+
+    // Bandeau de confirmation — affiche tous les lots + total global
+    const lignesLots = LOTS.map(l =>
+        (NOMS[l.niveau]||l.niveau) + ' &nbsp;' + l.nb_vendus + 'v + ' + l.nb_refus + 'r = <strong>' + l.montant + ' €</strong>'
+    ).join('<br>');
+    const titreNb = LOTS.length > 1 ? LOTS.length + ' lots — ' + selected.length + ' RDVs' : '1 lot — 5 RDVs';
+    document.getElementById('genius-confirm-titre').textContent = '✅ GENIUS a sélectionné : ' + titreNb;
+    document.getElementById('genius-confirm-detail').innerHTML  = lignesLots;
+    document.getElementById('genius-confirm-montant').textContent = TOTAL_FACT + ' €';
+    document.getElementById('genius-confirm-suite').innerHTML = '';
+    document.getElementById('genius-confirm-total').innerHTML  = '';
+
+    document.getElementById('genius-proposal').style.display    = 'none';
+    document.getElementById('genius-confirm-band').style.display = 'block';
+    document.getElementById('rdv-table-header').style.display   = 'none';
+}
+
+function refuseGenius() {
+    document.getElementById('genius-proposal').style.display    = 'none';
+    document.getElementById('genius-confirm-band').style.display = 'none';
+    document.getElementById('rdv-table-header').style.display   = 'block';
+    selected = [];
+    document.querySelectorAll('.chk-rdv').forEach(c => { c.checked = false; });
+    updateUI();
+}
+
+async function emettreFacture() {
+    const num = (document.getElementById('num-facture').value || '').trim();
+    if (!num) { showMsg('Saisissez un numéro de facture.', '#856404', '#fff3cd'); return; }
+    if (selected.length === 0 || selected.length % 5 !== 0) {
+        showMsg('Sélectionnez un multiple de 5 RDVs (5, 10, 15...).', '#856404', '#fff3cd'); return;
+    }
+
+    document.getElementById('btn-emettre').disabled = true;
+    const r = await fetch('/partenaire/emettre-facture', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({num_facture: num, rdv_ids: selected})
+    });
+    const j = await r.json();
+    if (j.ok) {
+        showMsg('✅ Facture <strong>' + num + '</strong> émise — ' + j.montant + ' €', '#155724', '#d4edda');
+        setTimeout(() => location.reload(), 2200);
+    } else {
+        showMsg('❌ ' + (j.msg || 'Erreur'), '#721c24', '#f8d7da');
+        document.getElementById('btn-emettre').disabled = false;
+    }
+}
+
+function showMsg(txt, color, bg) {
+    const el = document.getElementById('fact-msg');
+    if (!el) return;
+    el.style.display    = 'block';
+    el.style.color      = color;
+    el.style.background = bg;
+    el.innerHTML        = txt;
+}
+</script>
+{% endblock %}

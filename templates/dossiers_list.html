@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Dossiers démo — TOKTOW{% endblock %}
+{% block screen_name %}DOSSIERS DÉMO{% endblock %}
+{% block content %}
+<style>
+.dl{max-width:1200px;margin:22px auto;padding:0 14px}
+.dl h1{font-size:22px;font-weight:800;color:#185FA5;margin-bottom:6px}
+.dl .aide{color:#555;font-size:14px;margin-bottom:14px}
+.dl-stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.dl-stat{background:#fff;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,.08);padding:10px 16px;font-size:13px}
+.dl-stat b{display:block;font-size:22px}
+.dl-filtres{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.dl-filtres input,.dl-filtres select{padding:8px 10px;border:1px solid #ccc;border-radius:8px;font-size:14px}
+.dl-filtres button{padding:8px 16px;border:0;border-radius:8px;background:#185FA5;color:#fff;font-weight:700;cursor:pointer}
+.dl table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 6px rgba(0,0,0,.08);font-size:14px}
+.dl th{background:#f5f7fa;text-align:left;padding:9px 10px;font-size:12px;text-transform:uppercase;color:#555}
+.dl td{padding:8px 10px;border-top:1px solid #eee;vertical-align:middle}
+.dl tr:hover td{background:#f7faff}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700}
+.p-a_faire{background:#fde8e8;color:#9b1c1c}.p-en_cours{background:#fff3cd;color:#7a5200}.p-pret{background:#dcf5e3;color:#166534}
+.btn-g,.btn-d{display:inline-block;padding:6px 12px;border-radius:8px;font-weight:700;font-size:13px;text-decoration:none}
+.btn-g{background:#fff;border:1px solid #185FA5;color:#185FA5}.btn-d{background:#185FA5;color:#fff}
+@media(max-width:760px){.dl .col-sec{display:none}}
+</style>
+<div class="dl">
+  <h1>📁 Dossiers démo</h1>
+  <div style="margin-bottom:8px"><a href="/dossiers-aide" style="font-weight:800">📖 Mode d'emploi (à lire une fois)</a></div>
+  <div class="aide">Pour chaque resto : ouvrez sa fiche Google, puis complétez son dossier (site, liens, logo, carte, images). Ces informations servent à construire sa démo.</div>
+  <div class="dl-stats">
+    <div class="dl-stat"><b>{{ stats.get('a_faire',0) }}</b>à faire</div>
+    <div class="dl-stat"><b>{{ stats.get('en_cours',0) }}</b>en cours</div>
+    <div class="dl-stat"><b>{{ stats.get('pret',0) }}</b>prêts</div>
+  </div>
+  <form class="dl-filtres" method="get">
+    <input name="q" value="{{ q }}" placeholder="Nom, ville, code postal, téléphone">
+    <select name="statut"><option value="">Tous les statuts</option>
+      {% for k,v in (('a_faire','À faire'),('en_cours','En cours'),('pret','Prêts')) %}<option value="{{ k }}" {{ 'selected' if statut==k }}>{{ v }}</option>{% endfor %}</select>
+    <select name="etat"><option value="">Tout état de site</option>{% for e in etats %}<option value="{{ e }}" {{ 'selected' if etat==e }}>{{ e }}</option>{% endfor %}</select>
+    <select name="type"><option value="">Tous les types</option>{% for t in types %}<option value="{{ t }}" {{ 'selected' if type_f==t }}>{{ t }}</option>{% endfor %}</select>
+    <label style="display:flex;align-items:center;gap:5px;font-size:14px"><input type="checkbox" name="chaines" value="1" {{ 'checked' if chaines }}> avec les chaînes</label>
+    <button>Filtrer</button>
+  </form>
+  <table>
+    <tr><th>Resto</th><th>Ville</th><th class="col-sec">Type</th><th class="col-sec">Site (tri auto)</th><th>Statut</th><th>Fichiers</th><th>Plats</th><th></th></tr>
+    {% for r in rows %}
+    <tr>
+      <td><b>{{ r.nom }}</b>{% if r.chaine %} <span class="pill" style="background:#eee;color:#555">chaîne</span>{% endif %}<br><small style="color:#777">{{ r.tel }}</small></td>
+      <td>{{ r.ville }} <small style="color:#777">{{ r.cp }}</small></td>
+      <td class="col-sec">{{ r.type }}</td>
+      <td class="col-sec"><small>{{ r.etat_site_auto }}</small></td>
+      <td><span class="pill p-{{ r.statut }}">{{ {'a_faire':'À faire','en_cours':'En cours','pret':'Prêt'}[r.statut] }}</span></td>
+      <td>{{ r.nb_fichiers }}</td><td>{{ r.nb_plats }}/10</td>
+      <td style="white-space:nowrap">{% if r.google %}<a class="btn-g" href="{{ r.google }}" target="_blank" rel="noopener">📍 Google</a>{% endif %} <a class="btn-d" href="/dossiers/{{ r.id }}">Dossier</a></td>
+    </tr>
+    {% else %}<tr><td colspan="7" style="padding:20px;text-align:center;color:#777">Aucun resto pour ce filtre.</td></tr>{% endfor %}
+  </table>
+  <div class="aide" style="margin-top:10px">{{ rows|length }} resto(s) affiché(s).</div>
+</div>
+{% endblock %}

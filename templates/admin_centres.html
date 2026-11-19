@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+{% block title %}Centres partenaires — TOKTOW{% endblock %}
+{% block screen_name %}Centres Partenaires{% endblock %}
+
+{% block content %}
+<style>
+.centres-wrap { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+.page-title { font-size: 20px; font-weight: 800; color: #0d1a6e; margin-bottom: 20px; }
+.badge {
+    display: inline-block; padding: 3px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+}
+.badge-en_attente { background: #FFF3CD; color: #856404; }
+.badge-actif       { background: #D4EDDA; color: #155724; }
+.badge-suspendu    { background: #FFE5D0; color: #7D3C00; }
+.badge-refuse      { background: #F8D7DA; color: #721C24; }
+
+.centre-card {
+    background: #fff; border-radius: 12px; padding: 20px 24px;
+    margin-bottom: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+    border-left: 5px solid #ddd;
+}
+.centre-card.en_attente { border-left-color: #EF9F27; }
+.centre-card.actif      { border-left-color: #0a3d2e; }
+.centre-card.suspendu   { border-left-color: #FF6B35; }
+.centre-card.refuse     { border-left-color: #e53935; }
+
+.centre-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.centre-nom { font-size: 16px; font-weight: 800; color: #0d1a6e; }
+.centre-pays { font-size: 12px; color: #888; margin-top: 2px; }
+.centre-meta { font-size: 13px; color: #444; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 16px; }
+.centre-meta span { display: flex; align-items: center; gap: 5px; }
+.centre-msg { font-size: 13px; color: #555; background: #f8f9ff; border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; line-height: 1.5; }
+.centre-activites { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.act-tag { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; background: #e8f5ee; color: #0a3d2e; border: 1px solid #b2dfcf; }
+.centre-dates { font-size: 11px; color: #999; margin-bottom: 12px; }
+
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.notes-input {
+    flex: 1; min-width: 200px; padding: 8px 10px;
+    border: 1.5px solid #ddd; border-radius: 7px;
+    font-size: 13px; outline: none;
+}
+.notes-input:focus { border-color: #0d1a6e; }
+.btn-action {
+    padding: 8px 16px; border: none; border-radius: 7px;
+    font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.btn-valider   { background: #0a3d2e; color: #fff; }
+.btn-refuser   { background: #e53935; color: #fff; }
+.btn-suspendre { background: #FF6B35; color: #fff; }
+.btn-reactiver { background: #0d1a6e; color: #4dd9e0; }
+.btn-action:hover { opacity: 0.85; }
+
+.status-msg { font-size: 12px; margin-top: 6px; min-height: 14px; }
+.empty-state { text-align: center; padding: 60px 20px; color: #999; font-size: 15px; }
+
+.btn-rdvs { background: #f0f4ff; color: #0d1a6e; border: 1.5px solid #c8d4f8; }
+.rdv-panel { display:none; margin-top:14px; border-top:1px solid #eee; padding-top:14px; }
+.rdv-row {
+    display:flex; align-items:center; gap:10px; padding:7px 10px;
+    border-radius:8px; margin-bottom:6px; font-size:13px; background:#fafafa;
+    flex-wrap:wrap;
+}
+.rdv-row.paye { background:#e6f9f0; }
+.rdv-num-a { font-weight:800; color:#888; font-size:11px; min-width:36px; }
+.rdv-info { flex:1; min-width:120px; }
+.rdv-info .dt { font-size:11px; color:#888; }
+.rdv-info .nm { font-weight:700; color:#0d1a6e; }
+.rdv-btns { display:flex; gap:5px; flex-shrink:0; }
+.btn-res { padding:4px 10px; border:none; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer; }
+.btn-refus  { background:#F8D7DA; color:#721C24; }
+.btn-vendu  { background:#D4EDDA; color:#155724; }
+.btn-paye   { background:#0a3d2e; color:#fff; }
+.btn-res.actif { outline:2px solid #0d1a6e; }
+.res-badge { padding:2px 8px; border-radius:10px; font-size:10px; font-weight:700; }
+
+
+.tabs { display: flex; gap: 6px; margin-bottom: 20px; flex-wrap: wrap; }
+.tab-btn {
+    padding: 7px 16px; border-radius: 20px; border: 1.5px solid #ddd;
+    font-size: 13px; font-weight: 600; cursor: pointer; background: #fff; color: #555;
+}
+.tab-btn.active { background: #0d1a6e; color: #4dd9e0; border-color: #0d1a6e; }
+</style>
+
+<div class="centres-wrap">
+    <div class="page-title">Centres partenaires</div>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="filtrer('tous', this)">Tous ({{ demandes|length }})</button>
+        <button class="tab-btn" onclick="filtrer('en_attente', this)">
+            En attente ({{ demandes|selectattr('statut','eq','en_attente')|list|length }})
+        </button>
+        <button class="tab-btn" onclick="filtrer('actif', this)">
+            Actifs ({{ demandes|selectattr('statut','eq','actif')|list|length }})
+        </button>
+        <button class="tab-btn" onclick="filtrer('suspendu', this)">
+            Suspendus ({{ demandes|selectattr('statut','eq','suspendu')|list|length }})
+        </button>
+        <button class="tab-btn" onclick="filtrer('refuse', this)">
+            Refusés ({{ demandes|selectattr('statut','eq','refuse')|list|length }})
+        </button>
+    </div>
+
+    {% if not demandes %}
+    <div class="empty-state">Aucune demande pour le moment.</div>
+    {% endif %}
+
+    {% for d in demandes %}
+    <div class="centre-card {{ d.statut }}" data-statut="{{ d.statut }}" id="card-{{ d.id }}">
+        <div class="centre-header">
+            <div>
+                <div class="centre-nom">{{ d.nom_societe }}</div>
+                <div class="centre-pays">🌍 {{ d.pays }}</div>
+            </div>
+            <span class="badge badge-{{ d.statut }}">
+                {% if d.statut == 'en_attente' %}En attente
+                {% elif d.statut == 'actif' %}Actif
+                {% elif d.statut == 'suspendu' %}Suspendu
+                {% else %}Refusé{% endif %}
+            </span>
+        </div>
+
+        <div class="centre-meta">
+            <span>👤 {{ d.prenom_responsable }} {{ d.nom_responsable }}</span>
+            <span>✉ <a href="mailto:{{ d.email }}" style="color:#185FA5;">{{ d.email }}</a></span>
+            <span>📞 {{ d.telephone }}</span>
+        </div>
+        <div class="centre-meta" style="font-size:12px;color:#666;gap:12px;">
+            {% if d.date_creation %}<span>📅 Créée le {{ d.date_creation }}</span>{% endif %}
+            {% if d.adresse_rue %}<span>📍 {{ d.adresse_rue }}, {{ d.adresse_cp }} {{ d.adresse_ville }}</span>{% endif %}
+            {% if d.region %}<span>🗺 {{ d.region }}</span>{% endif %}
+            {% if d.num_tva %}<span>🏛 TVA/Fiscal : <strong>{{ d.num_tva }}</strong></span>{% endif %}
+            {% if d.num_rc %}<span>📋 RC : <strong>{{ d.num_rc }}</strong></span>{% endif %}
+        </div>
+
+        {% if d.activites %}
+        <div class="centre-activites">
+            <span style="font-size:11px;color:#888;font-weight:600;align-self:center;">🎯 Intéressé par :</span>
+            {% for act in d.activites.split(', ') %}
+            <span class="act-tag">{{ act }}</span>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if d.message %}
+        <div class="centre-msg">{{ d.message }}</div>
+        {% endif %}
+
+        <div class="centre-dates">
+            Demande reçue le {{ d.date_demande[:16] | replace('T',' ') if d.date_demande else '—' }}
+            {% if d.date_validation %}
+             · Traitée le {{ d.date_validation[:16] | replace('T',' ') }}
+             {% if d.validateur_nom %}par {{ d.validateur_nom }}{% endif %}
+            {% endif %}
+            {% if d.notes_admin %}· Note : {{ d.notes_admin }}{% endif %}
+        </div>
+
+        <div class="actions">
+            <input class="notes-input" id="notes-{{ d.id }}"
+                   placeholder="Note interne (optionnel)..."
+                   value="{{ d.notes_admin or '' }}">
+
+            {% if d.statut == 'en_attente' %}
+            <button class="btn-action btn-valider"
+                    onclick="action({{ d.id }}, 'valider')">✓ Valider</button>
+            <button class="btn-action btn-refuser"
+                    onclick="action({{ d.id }}, 'refuser')">✗ Refuser</button>
+
+            {% elif d.statut == 'actif' %}
+            <button class="btn-action btn-suspendre"
+                    onclick="action({{ d.id }}, 'suspendre')">⏸ Suspendre</button>
+
+            {% elif d.statut == 'suspendu' %}
+            <button class="btn-action btn-reactiver"
+                    onclick="action({{ d.id }}, 'reactiver')">▶ Réactiver</button>
+            <button class="btn-action btn-refuser"
+                    onclick="action({{ d.id }}, 'refuser')">✗ Refuser</button>
+
+            {% elif d.statut == 'refuse' %}
+            <button class="btn-action btn-reactiver"
+                    onclick="action({{ d.id }}, 'reactiver')">▶ Réactiver</button>
+            {% endif %}
+        </div>
+        <div class="status-msg" id="st-{{ d.id }}"></div>
+        {% if d.statut in ('actif','suspendu') %}
+        <div style="margin-top:10px;">
+            <button class="btn-action btn-rdvs" onclick="toggleRdvs({{ d.id }}, this)">
+                📋 Voir les RDV
+            </button>
+            <div class="rdv-panel" id="rdvs-{{ d.id }}">
+                <div style="color:#aaa;font-size:12px;" id="rdvs-loading-{{ d.id }}">Chargement...</div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+
+<script>
+async function action(id, acte) {
+    const st = document.getElementById('st-' + id);
+    const notes = document.getElementById('notes-' + id).value;
+    st.textContent = 'En cours...'; st.style.color = '#888';
+    const fd = new FormData();
+    fd.append('centre_id', id);
+    fd.append('notes_admin', notes);
+    try {
+        const r = await fetch('/admin/centres/' + acte, { method: 'POST', body: fd });
+        const d = await r.json();
+        if (d.ok) {
+            if (acte === 'valider' && d.email && d.mdp) {
+                st.innerHTML = '✓ Validé — <strong>Login&nbsp;:</strong> ' + d.email +
+                    ' &nbsp;|&nbsp; <strong>Mdp&nbsp;:</strong> <span style="font-family:monospace;font-size:14px;color:#0a3d2e;font-weight:900;">' + d.mdp + '</span>';
+                st.style.color = '#222';
+                setTimeout(() => location.reload(), 6000);
+            } else {
+                st.textContent = '✓ Mis à jour'; st.style.color = '#0a3d2e';
+                setTimeout(() => location.reload(), 800);
+            }
+        } else {
+            st.textContent = '✗ ' + (d.msg || 'Erreur'); st.style.color = '#e53935';
+        }
+    } catch(e) { st.textContent = 'Erreur réseau'; st.style.color = '#e53935'; }
+}
+
+function filtrer(statut, btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.centre-card').forEach(c => {
+        c.style.display = (statut === 'tous' || c.dataset.statut === statut) ? '' : 'none';
+    });
+}
+async function toggleRdvs(cid, btn) {
+    const panel = document.getElementById('rdvs-' + cid);
+    if (panel.style.display === 'block') {
+        panel.style.display = 'none';
+        btn.textContent = '📋 Voir les RDV';
+        return;
+    }
+    panel.style.display = 'block';
+    btn.textContent = '📋 Masquer les RDV';
+    const loading = document.getElementById('rdvs-loading-' + cid);
+    try {
+        const r = await fetch('/admin/rdv-partenaires?centre_id=' + cid);
+        const d = await r.json();
+        if (!d.rdvs || d.rdvs.length === 0) {
+            loading.textContent = 'Aucun RDV pour ce centre.';
+            return;
+        }
+        loading.remove();
+        d.rdvs.forEach(rdv => {
+            const dt = rdv.date_rdv ? rdv.date_rdv.slice(8,10)+'/'+rdv.date_rdv.slice(5,7)+'/'+rdv.date_rdv.slice(0,4) : '—';
+            const nm = rdv.nom_societe_prospect || (rdv.prenom_contact||'') + ' ' + (rdv.nom_contact||'') || '—';
+            const isPaye = rdv.resultat === 'paye';
+            const row = document.createElement('div');
+            row.className = 'rdv-row' + (isPaye ? ' paye' : '');
+            row.id = 'rdv-row-' + rdv.id;
+            row.innerHTML = `
+                <span class="rdv-num-a">#${String(rdv.id).padStart(3,'0')}</span>
+                <div class="rdv-info">
+                    <div class="dt">${dt} · ${rdv.heure_rdv || ''}</div>
+                    <div class="nm">${nm.trim() || '— À compléter'}</div>
+                </div>
+                <div class="rdv-btns">
+                    <button class="btn-res btn-refus ${rdv.resultat==='refus'?'actif':''}" onclick="setResultat(${rdv.id},'refus',this)">✗ Refus</button>
+                    <button class="btn-res btn-vendu ${rdv.resultat==='vendu'?'actif':''}" onclick="setResultat(${rdv.id},'vendu',this)">✅ Vendu</button>
+                    <button class="btn-res btn-paye  ${rdv.resultat==='paye'?'actif':''}"  onclick="setResultat(${rdv.id},'paye',this)">💶 Payé</button>
+                </div>`;
+            panel.appendChild(row);
+        });
+    } catch(e) { loading.textContent = 'Erreur chargement'; }
+}
+
+async function setResultat(rdvId, val, btn) {
+    const fd = new FormData();
+    fd.append('rdv_id', rdvId);
+    fd.append('resultat', val);
+    try {
+        const r = await fetch('/admin/rdv-partenaires/resultat', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) {
+            const row = document.getElementById('rdv-row-' + rdvId);
+            row.querySelectorAll('.btn-res').forEach(b => b.classList.remove('actif'));
+            btn.classList.add('actif');
+            row.className = 'rdv-row' + (val === 'paye' ? ' paye' : '');
+        }
+    } catch(e) {}
+}
+
+// Auto-filtrer sur "en attente" si il y en a
+window.addEventListener('DOMContentLoaded', () => {
+    const enAttente = document.querySelectorAll('.centre-card[data-statut="en_attente"]');
+    if (enAttente.length > 0) {
+        const btn = document.querySelector('.tab-btn[onclick*="en_attente"]');
+        if (btn) filtrer('en_attente', btn);
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% block title %}Agenda Réservation — TOKTOW{% endblock %}
+{% block screen_name %}RÉSERVATION{% endblock %}
+{% block header_class %}header-call2{% endblock %}
+{% block body_class %}body-call2{% endblock %}
+
+{% block nav %}
+{% if is_readonly %}
+<a href="/partenaire/agenda" class="nav-link active">📅 Agenda</a>
+<a href="/admin/rdvs-partenaires" class="nav-link">📋 RDV Partenaires</a>
+<a href="/admin/centres" class="nav-link">🏢 Centres</a>
+{% else %}
+<a href="/partenaire/agenda" class="nav-link {% if '/agenda' in request.url.path %}active{% endif %}">📅 Réservation</a>
+<a href="/partenaire/mes-rdv"   class="nav-link {% if '/mes-rdv'   in request.url.path %}active{% endif %}">✅ Mes RDV</a>
+<a href="/partenaire/suivi-rdv" class="nav-link {% if '/suivi-rdv' in request.url.path %}active{% endif %}">📊 Suivi RDV</a>
+{% if agent.est_superviseur %}
+<a href="/partenaire/supervision" class="nav-link {% if '/supervision' in request.url.path %}active{% endif %}">🔍 Supervision</a>
+<a href="/partenaire/equipe"      class="nav-link {% if '/equipe'      in request.url.path %}active{% endif %}">👥 Mon équipe</a>
+<a href="/partenaire/facturation" class="nav-link {% if '/facturation' in request.url.path %}active{% endif %}">💶 Facturation</a>
+{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block extra_head %}
+<style>
+.agenda-page { padding: 16px; }
+.agenda-page-controls {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 16px; flex-wrap: wrap;
+}
+.agenda-week-nav { display: flex; align-items: center; gap: 8px; }
+.agenda-nav-btn {
+    padding: 6px 12px; background: #fff; border: 1.5px solid #ddd;
+    border-radius: 6px; text-decoration: none; color: #333; font-weight: 700;
+}
+.agenda-week-label { font-size: 14px; font-weight: 700; color: #0d1a6e; min-width: 160px; text-align: center; }
+.agenda-today-btn {
+    padding: 6px 14px; background: #0d1a6e; color: #4dd9e0;
+    border-radius: 6px; text-decoration: none; font-size: 13px; font-weight: 700;
+}
+.agenda-wrapper { overflow-x: auto; }
+.agenda-table-full { width: 100%; border-collapse: collapse; min-width: 700px; }
+.agenda-th-heure { width: 56px; }
+.agenda-th-day {
+    text-align: center; font-size: 13px; font-weight: 700;
+    padding: 8px 4px; background: #f0f4ff; color: #0d1a6e;
+    border: 1px solid #ddd;
+}
+.agenda-th-day.agenda-today { background: #0d1a6e; color: #4dd9e0; }
+.agenda-heure-cell {
+    font-size: 12px; color: #888; font-weight: 700;
+    padding: 4px 6px; text-align: right; border: 1px solid #eee;
+    white-space: nowrap;
+}
+.agenda-cell {
+    border: 1px solid #eee; height: 46px; vertical-align: middle;
+    text-align: center; font-size: 12px; position: relative;
+    transition: background 0.15s;
+}
+.agenda-cell.libre { background: #f8fff8; cursor: pointer; }
+.agenda-cell.libre:hover { background: #c8f5c8; }
+.agenda-cell.pris-autre { background: #f5f5f5; color: #bbb; }
+.agenda-cell.mon-reserve { background: #FFF3CD; cursor: pointer; }
+.agenda-cell.mon-reserve:hover { background: #FFE090; }
+.agenda-cell.mon-valide { background: #D4EDDA; }
+.agenda-cell.passe { opacity: 0.45; pointer-events: none; }
+
+.slot-libre-txt { font-size: 11px; color: #0a3d2e; font-weight: 700; }
+.slot-pris-txt { font-size: 11px; color: #ccc; }
+.slot-reserve-card { padding: 2px 4px; }
+.slot-reserve-nom { font-size: 11px; font-weight: 700; color: #856404; line-height: 1.2; }
+.slot-countdown { font-size: 10px; color: #e53935; font-weight: 700; }
+.slot-valide-card { padding: 2px 4px; }
+.slot-valide-nom { font-size: 11px; font-weight: 700; color: #155724; }
+
+/* Popup réservation */
+.modale-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.55);
+    display: flex; align-items: center; justify-content: center; z-index: 1000;
+}
+.modale-box {
+    background: #fff; border-radius: 14px; padding: 24px 28px;
+    width: min(96vw, 420px); box-shadow: 0 20px 60px rgba(0,0,0,.35);
+}
+.modale-title { font-size: 16px; font-weight: 800; color: #0d1a6e; margin-bottom: 4px; }
+.modale-sub { font-size: 13px; color: #666; margin-bottom: 18px; }
+.btn-reserver {
+    width: 100%; padding: 13px; background: #0d1a6e; color: #4dd9e0;
+    border: none; border-radius: 9px; font-size: 15px; font-weight: 800;
+    cursor: pointer; letter-spacing: 1px;
+}
+.btn-reserver:hover { background: #1a2fa0; }
+.btn-annuler {
+    width: 100%; margin-top: 8px; padding: 9px; background: #f0f0f0;
+    border: none; border-radius: 8px; cursor: pointer; font-size: 13px; color: #555;
+}
+.status-reserve { font-size: 13px; min-height: 16px; margin-top: 10px; }
+.slot-admin-card { padding: 2px 4px 2px 5px; border-radius: 3px; border-left: 3px solid transparent; }
+.slot-admin-centre { font-size: 10px; font-weight: 700; color: #0d1a6e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slot-admin-contact { font-size: 9px; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.filtre-centre { padding: 5px 10px; border: 1.5px solid #ddd; border-radius: 6px; font-size: 13px; background: #fff; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set _pal_bg = ["#dbeafe","#dcfce7","#fef9c3","#fce7f3","#ede9fe","#ffedd5","#cffafe","#f1f5f9"] %}
+{% set _pal_bd = ["#3b82f6","#16a34a","#ca8a04","#db2777","#7c3aed","#ea580c","#0891b2","#475569"] %}
+<div class="agenda-page">
+
+    <div class="agenda-page-controls">
+        <div class="agenda-week-nav">
+            <a href="/partenaire/agenda?date={{ prev_date }}{% if centre_filtre %}&centre_filtre={{ centre_filtre }}{% endif %}" class="agenda-nav-btn">◀</a>
+            <span class="agenda-week-label">
+                {{ semaine_debut[8:10] }}/{{ semaine_debut[5:7] }}/{{ semaine_debut[:4] }}
+                —
+                {{ week_dates[4][8:10] }}/{{ week_dates[4][5:7] }}/{{ week_dates[4][:4] }}
+            </span>
+            <a href="/partenaire/agenda?date={{ next_date }}{% if centre_filtre %}&centre_filtre={{ centre_filtre }}{% endif %}" class="agenda-nav-btn">▶</a>
+        </div>
+        <a href="/partenaire/agenda" class="agenda-today-btn">Aujourd'hui</a>
+        {% if is_readonly and centres_list %}
+        <form method="get" style="display:flex;align-items:center;gap:6px;margin-left:12px;">
+            <input type="hidden" name="date" value="{{ semaine_debut }}">
+            <select name="centre_filtre" class="filtre-centre" onchange="this.form.submit()">
+                <option value="">— Tous les centres —</option>
+                {% for c in centres_list %}
+                <option value="{{ c.id }}" {% if centre_filtre == c.id %}selected{% endif %}>{{ c.nom_societe }}</option>
+                {% endfor %}
+            </select>
+        </form>
+        {% endif %}
+        <span style="font-size:12px;color:#888;margin-left:auto;">
+            {% if is_readonly %}
+            🟢 Libre &nbsp; 🔵 RDV partenaire &nbsp; ⬜ Indisponible
+            {% else %}
+            🟢 Libre &nbsp; 🟡 Mon RDV en attente &nbsp; ✅ Mon RDV validé &nbsp; ⬜ Indisponible
+            {% endif %}
+        </span>
+    </div>
+
+    <div class="agenda-wrapper">
+        <table class="agenda-table-full">
+            <thead>
+                <tr>
+                    <th class="agenda-th-heure"></th>
+                    {% for i in range(5) %}
+                    {% set d = week_dates[i] %}
+                    <th class="agenda-th-day {% if d == today_iso %}agenda-today{% endif %}">
+                        {{ jours[i] }}<br>
+                        <small>{{ d[8:10] }}/{{ d[5:7] }}</small>
+                    </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for h in heures %}
+                <tr>
+                    <td class="agenda-heure-cell">{{ h }}</td>
+                    {% for d in week_dates[:5] %}
+                    {% set slot = grid[d][h] %}
+                    {% set passe = d < today_iso or (d == today_iso and h < now_iso[11:16]) %}
+                    <td class="agenda-cell
+                        {% if slot.mon_rdv %}
+                            {% if slot.mon_rdv.statut == 'valide' %}mon-valide{% else %}mon-reserve{% endif %}
+                        {% elif slot.mon_filler %}
+                            {% if slot.mon_filler.statut == 'valide' %}mon-valide{% else %}mon-reserve{% endif %}
+                        {% elif slot.libre %}{% if not is_readonly %}libre{% endif %}{% else %}pris-autre{% endif %}
+                        {% if passe %} passe{% endif %}"
+                        {% if not is_readonly %}
+                            {% if slot.libre and not passe %}
+                                onclick="ouvrirReservation('{{ d }}','{{ h }}')"
+                            {% elif slot.mon_rdv and slot.mon_rdv.statut == 'reserve' and not passe %}
+                                onclick="window.location='/partenaire/mes-rdv?rdv_id={{ slot.mon_rdv.rdv_id }}'"
+                            {% elif slot.mon_filler and not passe %}
+                                onclick="window.location='/partenaire/mes-rdv?rdv_id={{ slot.mon_filler.parent_id }}'"
+                            {% endif %}
+                        {% elif slot.admin_rdv %}
+                            onclick="window.location='/admin/rdvs-partenaires'"
+                        {% endif %}
+                        >
+                        {% if slot.libre and not passe %}
+                        {% elif slot.mon_rdv %}
+                            {% if slot.mon_rdv.statut == 'reserve' %}
+                                <div class="slot-reserve-card">
+                                    <div class="slot-reserve-nom">
+                                        {{ slot.mon_rdv.nom_contact or slot.mon_rdv.nom_societe_prospect or '⏳ À compléter' }}
+                                    </div>
+                                    <div class="slot-countdown"
+                                         data-expire="{{ slot.mon_rdv.expire_at }}"
+                                         id="cd-{{ slot.mon_rdv.rdv_id }}">⏱</div>
+                                </div>
+                            {% else %}
+                                <div class="slot-valide-card">
+                                    <div class="slot-valide-nom">✅ {{ slot.mon_rdv.nom_contact or slot.mon_rdv.nom_societe_prospect or 'Validé' }}</div>
+                                </div>
+                            {% endif %}
+                        {% elif slot.mon_filler %}
+                            {% if slot.mon_filler.statut == 'valide' %}
+                                <span style="font-size:10px;color:#155724;font-weight:700;">+30</span>
+                            {% else %}
+                                <span style="font-size:10px;color:#856404;font-weight:700;">+30 min</span>
+                            {% endif %}
+                        {% elif slot.pris_autre %}
+                            {% if is_readonly and slot.admin_rdv %}
+                            {% set _ci = slot.admin_rdv.centre_id % 8 %}
+                            {% if slot.admin_rdv.filler_for %}
+                            <div class="slot-admin-card" style="background:{{ _pal_bg[_ci] }};border-left-color:{{ _pal_bd[_ci] }};">
+                                <span style="font-size:10px;font-weight:700;color:{{ _pal_bd[_ci] }};">+30 min</span>
+                            </div>
+                            {% else %}
+                            <div class="slot-admin-card" style="background:{{ _pal_bg[_ci] }};border-left-color:{{ _pal_bd[_ci] }};">
+                                <div class="slot-admin-centre">{{ slot.admin_rdv.centre_nom or '?' }}</div>
+                                <div class="slot-admin-contact">{{ slot.admin_rdv.nom_societe_prospect or slot.admin_rdv.nom_contact or '' }}</div>
+                            </div>
+                            {% endif %}
+                            {% else %}
+                            <span class="slot-pris-txt">—</span>
+                            {% endif %}
+                        {% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if not is_readonly %}
+<!-- Popup réservation -->
+<div id="popup-overlay" class="modale-overlay" style="display:none"
+     onclick="if(event.target===this)fermer()">
+    <div class="modale-box">
+        <div class="modale-title" id="popup-titre">Réserver ce créneau</div>
+        <div class="modale-sub" id="popup-sub"></div>
+        <button class="btn-reserver" onclick="confirmerReservation()">
+            📅 RÉSERVER CE CRÉNEAU
+        </button>
+        <button class="btn-annuler" onclick="fermer()">Annuler</button>
+        <div class="status-reserve" id="status-reserve"></div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let popupDate = '', popupHeure = '';
+const JOURS = {{ jours | tojson }};
+
+function ouvrirReservation(d, h) {
+    popupDate = d; popupHeure = h;
+    const parts = d.split('-');
+    const dateAff = `${parts[2]}/${parts[1]}/${parts[0]}`;
+    const idx = new Date(d).getDay();
+    const jour = JOURS[(idx + 6) % 7];
+    document.getElementById('popup-titre').textContent = 'Réserver ce créneau';
+    document.getElementById('popup-sub').textContent = `${jour} ${dateAff} à ${h}`;
+    document.getElementById('status-reserve').textContent = '';
+    document.getElementById('popup-overlay').style.display = 'flex';
+}
+
+function fermer() {
+    document.getElementById('popup-overlay').style.display = 'none';
+}
+
+async function confirmerReservation() {
+    const st = document.getElementById('status-reserve');
+    st.textContent = 'En cours...'; st.style.color = '#555';
+    const fd = new FormData();
+    fd.append('date_rdv', popupDate);
+    fd.append('heure_rdv', popupHeure);
+    try {
+        const r = await fetch('/partenaire/reserver', {method:'POST', body:fd});
+        const d = await r.json();
+        if (d.ok) {
+            st.textContent = '✓ Créneau confirmé ! Redirection...'; st.style.color = '#0a3d2e';
+            setTimeout(() => window.location = d.redirect, 800);
+        } else {
+            st.textContent = '✗ ' + d.msg; st.style.color = '#e53935';
+        }
+    } catch(e) { st.textContent = 'Erreur réseau'; st.style.color = '#e53935'; }
+}
+
+// Comptes à rebours
+function updateCountdowns() {
+    document.querySelectorAll('[data-expire]').forEach(el => {
+        const expire = new Date(el.dataset.expire.replace(' ','T') + 'Z');
+        const diff = Math.floor((expire - new Date()) / 1000);
+        if (diff <= 0) {
+            el.textContent = '⌛ Expiré';
+            el.style.color = '#e53935';
+        } else {
+            const m = Math.floor(diff / 60);
+            const s = diff % 60;
+            el.textContent = `⏱ ${m}:${s.toString().padStart(2,'0')}`;
+            el.style.color = diff < 180 ? '#e53935' : '#856404';
+        }
+    });
+}
+updateCountdowns();
+setInterval(updateCountdowns, 1000);
+</script>
+{% endblock %}

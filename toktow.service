@@ -1,0 +1,19 @@
+[Unit]
+Description=TOKTOW CRM — HelloVecard Belgium
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/toktow
+Environment="PATH=/var/www/toktow/venv/bin"
+ExecStart=/var/www/toktow/venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000 --workers 2
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=toktow
+
+[Install]
+WantedBy=multi-user.target

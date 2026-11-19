@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}Stats Live — TOKTOW{% endblock %}
+
+{% block extra_head %}
+<style>
+.stats-live-wrap { padding: 20px; max-width: 1200px; margin: 0 auto; }
+.stats-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.stats-header h1 { font-size: 1.4rem; font-weight: 700; color: #1e293b; }
+.last-update { font-size: 0.82rem; color: #64748b; }
+#refresh-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; margin-right: 6px; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+.jour-block { margin-bottom: 28px; }
+.jour-label { font-size: 1rem; font-weight: 700; color: #334155; background: #f1f5f9; padding: 8px 14px; border-radius: 8px 8px 0 0; border-left: 4px solid #6366f1; display: flex; justify-content: space-between; align-items: center; }
+.jour-label .jour-totaux { font-size: 0.82rem; font-weight: 500; color: #64748b; display: flex; gap: 12px; }
+.jour-label .rdv-total { color: #16a34a; font-weight: 700; }
+.jour-label .hc-total  { color: #dc2626; font-weight: 700; }
+.jour-label .vendu-total { color: #0B6E3A; font-weight: 700; }
+
+table.stats-table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 0 0 8px 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+table.stats-table th { background: #1e293b; color: #f8fafc; font-size: 0.78rem; font-weight: 600; padding: 9px 12px; text-align: center; }
+table.stats-table th:first-child { text-align: left; }
+table.stats-table td { padding: 9px 12px; font-size: 0.85rem; text-align: center; border-bottom: 1px solid #f1f5f9; }
+table.stats-table td:first-child { text-align: left; font-weight: 600; color: #334155; }
+table.stats-table tr:last-child td { border-bottom: none; }
+table.stats-table tr.total-row td { background: #f8fafc; font-weight: 700; font-size: 0.83rem; color: #1e293b; }
+table.stats-table tr:hover:not(.total-row) td { background: #f8fafc; }
+
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+.badge-rdv    { background: #dcfce7; color: #16a34a; }
+.badge-hc     { background: #fee2e2; color: #dc2626; }
+.badge-vendu  { background: #dcfce7; color: #0B6E3A; }
+.badge-msg    { background: #fef9c3; color: #a16207; }
+.badge-int    { background: #fce7f3; color: #be185d; }
+.badge-rappel { background: #e0f2fe; color: #0369a1; }
+.badge-rep    { background: #f1f5f9; color: #475569; }
+.badge-total  { background: #ede9fe; color: #6d28d9; }
+
+.zero { color: #cbd5e1; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="stats-live-wrap">
+    <div class="stats-header">
+        <h1>📊 Stats appels par agent — depuis le 1er mai</h1>
+        <div class="last-update"><span id="refresh-dot"></span>Mis à jour : <span id="last-update-time">{{ last_update }}</span></div>
+    </div>
+
+    <div id="stats-container">
+        {% for j in jours %}
+        <div class="jour-block">
+            <div class="jour-label">
+                <span>📅 {{ j.jour }}</span>
+                <div class="jour-totaux">
+                    <span class="badge badge-total">{{ j.total }} appels</span>
+                    <span class="rdv-total">✅ RDV : {{ j.rdv }}</span>
+                    <span class="hc-total">⛔ HC : {{ j.hors_c }}</span>
+                    <span class="vendu-total">💰 Vendu : {{ j.vendu }}</span>
+                </div>
+            </div>
+            <table class="stats-table">
+                <thead>
+                    <tr>
+                        <th>Agent</th><th>Total</th><th>Pas rép.</th><th>Messagerie</th>
+                        <th>Pas intéressé</th><th>Rappel</th><th>RDV ✅</th><th>Hors cible ⛔</th><th>Vendu 💰</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for a in j.agents %}
+                <tr>
+                    <td><a href="/stats-agent?agent_id={{ a.agent_id }}&jour={{ j.jour }}" style="color:#6366f1;font-weight:600;text-decoration:none;">{{ a.agent }}</a></td>
+                    <td><span class="badge badge-total">{{ a.total }}</span></td>
+                    <td>{% if a.pas_rep %}<span class="badge badge-rep">{{ a.pas_rep }}</span>{% else %}<span class="zero">—</span>{% endif %}</td>
+                    <td>{% if a.msg %}<span class="badge badge-msg">{{ a.msg }}</span>{% else %}<span class="zero">—</span>{% endif %}</td>
+                    <td>{% if a.pas_int %}<span class="badge badge-int">{{ a.pas_int }}</span>{% else %}<span class="zero">—</span>{% endif %}</td>
+                    <td>{% if a.rappel %}<span class="badge badge-rappel">{{ a.rappel }}</span>{% else %}<span class="zero">—</span>{% endif %}</td>
+                    <td>{% if a.rdv %}<span class="badge badge-rdv">{{ a.rdv }}</span>{% else %}<span class="zero">—</span>{% endif %}</td>
+                    <td>{% if a.hors_c %}<span class="badge badge-hc">{{ a.hors_c }}</span>{% else %}<span class="zero">—</span>{% endif %}</td>
+                    <td>{% if a.vendu %}<span class="badge badge-vendu">{{ a.vendu }}</span>{% else %}<span class="zero">—</span>{% endif %}</td>
+                </tr>
+                {% endfor %}
+                <tr class="total-row">
+                    <td>TOTAL JOUR</td>
+                    <td><span class="badge badge-total">{{ j.total }}</span></td>
+                    <td>{% if j.pas_rep %}<span class="badge badge-rep">{{ j.pas_rep }}</span>{% else %}<span class="zero">—</span>{% endif %}</td>
+                    <td>{% if j.msg %}<span class="badge badge-msg">{{ j.msg }}</span>{% else %}<span class="zero">—</span>{% endif %}</td>
+                    <td>{% if j.pas_int %}<span class="badge badge-int">{{ j.pas_int }}</span>{% else %}<span class="zero">—</span>{% endif %}</td>
+                    <td>{% if j.rappel %}<span class="badge badge-rappel">{{ j.rappel }}</span>{% else %}<span class="zero">—</span>{% endif %}</td>
+                    <td>{% if j.rdv %}<span class="badge badge-rdv">{{ j.rdv }}</span>{% else %}<span class="zero">—</span>{% endif %}</td>
+                    <td>{% if j.hors_c %}<span class="badge badge-hc">{{ j.hors_c }}</span>{% else %}<span class="zero">—</span>{% endif %}</td>
+                    <td>{% if j.vendu %}<span class="badge badge-vendu">{{ j.vendu }}</span>{% else %}<span class="zero">—</span>{% endif %}</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function refreshStats() {
+    fetch('/api/stats-live')
+        .then(r => r.json())
+        .then(data => {
+            renderStats(data.jours);
+            document.getElementById('last-update-time').textContent = data.last_update;
+        })
+        .catch(() => {});
+}
+
+function badge(val, cls) {
+    if (!val) return '<span class="zero">—</span>';
+    return `<span class="badge badge-${cls}">${val}</span>`;
+}
+
+function renderStats(jours) {
+    let html = '';
+    jours.forEach(j => {
+        html += `<div class="jour-block">
+            <div class="jour-label">
+                <span>📅 ${j.jour}</span>
+                <div class="jour-totaux">
+                    <span class="badge badge-total">${j.total} appels</span>
+                    <span class="rdv-total">✅ RDV : ${j.rdv}</span>
+                    <span class="hc-total">⛔ HC : ${j.hors_c}</span>
+                    <span class="vendu-total">💰 Vendu : ${j.vendu}</span>
+                </div>
+            </div>
+            <table class="stats-table">
+                <thead>
+                    <tr>
+                        <th>Agent</th>
+                        <th>Total</th>
+                        <th>Pas rép.</th>
+                        <th>Messagerie</th>
+                        <th>Pas intéressé</th>
+                        <th>Rappel</th>
+                        <th>RDV ✅</th>
+                        <th>Hors cible ⛔</th>
+                        <th>Vendu 💰</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+        j.agents.forEach(a => {
+            html += `<tr>
+                <td>${a.agent}</td>
+                <td>${badge(a.total,'total')}</td>
+                <td>${badge(a.pas_rep,'rep')}</td>
+                <td>${badge(a.msg,'msg')}</td>
+                <td>${badge(a.pas_int,'int')}</td>
+                <td>${badge(a.rappel,'rappel')}</td>
+                <td>${badge(a.rdv,'rdv')}</td>
+                <td>${badge(a.hors_c,'hc')}</td>
+                <td>${badge(a.vendu,'vendu')}</td>
+            </tr>`;
+        });
+        html += `<tr class="total-row">
+                <td>TOTAL JOUR</td>
+                <td>${badge(j.total,'total')}</td>
+                <td>${badge(j.pas_rep,'rep')}</td>
+                <td>${badge(j.msg,'msg')}</td>
+                <td>${badge(j.pas_int,'int')}</td>
+                <td>${badge(j.rappel,'rappel')}</td>
+                <td>${badge(j.rdv,'rdv')}</td>
+                <td>${badge(j.hors_c,'hc')}</td>
+                <td>${badge(j.vendu,'vendu')}</td>
+            </tr>
+        </tbody></table></div>`;
+    });
+    document.getElementById('stats-container').innerHTML = html;
+}
+
+// Rafraîchissement toutes les 30 secondes
+setInterval(refreshStats, 30000);
+</script>
+{% endblock %}

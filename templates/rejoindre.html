@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rejoindre TOKTOW — Devenir partenaire</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: Arial, sans-serif;
+            background: #f0faf6;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px 16px 60px;
+        }
+        .logo-wrap { text-align: center; margin-bottom: 20px; }
+        .logo-text { font-size: 36px; font-weight: 900; color: #0a3d2e; letter-spacing: 4px; }
+        .logo-sub { display: block; font-size: 12px; color: #558f70; letter-spacing: 2px; margin-top: 2px; }
+
+        .card { background: #fff; border-radius: 16px; width: min(100%, 620px); box-shadow: 0 24px 60px rgba(0,0,0,0.12); overflow: hidden; }
+        .card-header { background: #0a3d2e; padding: 20px 30px; text-align: center; }
+        .card-header-title { color: #fff; font-size: 22px; font-weight: 900; letter-spacing: 4px; }
+        .card-header-sub { color: #d4f5ec; font-size: 11px; font-style: italic; margin-top: 5px; }
+        .card-body { padding: 28px 32px; }
+
+        .card-title { font-size: 17px; font-weight: 800; color: #0d1a6e; margin-bottom: 4px; }
+        .card-subtitle { font-size: 13px; color: #666; margin-bottom: 22px; line-height: 1.5; }
+
+        .section-title {
+            font-size: 11px; font-weight: 700; color: #0a3d2e;
+            text-transform: uppercase; letter-spacing: 1.5px;
+            margin: 22px 0 12px; padding-bottom: 5px;
+            border-bottom: 2px solid #0a3d2e;
+        }
+        .row { display: flex; gap: 12px; }
+        .row .field { flex: 1; }
+        .field { margin-bottom: 14px; position: relative; }
+        label { display: block; font-size: 11px; font-weight: 700; color: #555; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+        label .req { color: #e53935; margin-left: 2px; }
+        input, select, textarea {
+            width: 100%; padding: 10px 12px; border: 1.5px solid #ddd;
+            border-radius: 8px; font-size: 14px; color: #222;
+            background: #fafafa; transition: border-color 0.2s; outline: none;
+        }
+        input:focus, select:focus, textarea:focus { border-color: #0a3d2e; background: #fff; }
+        input.ok { border-color: #0a3d2e; }
+        input.err { border-color: #e53935; }
+        textarea { resize: vertical; min-height: 80px; }
+        .field-msg { font-size: 11px; margin-top: 3px; min-height: 14px; display: flex; align-items: center; gap: 4px; }
+        .field-msg.ok { color: #0a3d2e; }
+        .field-msg.err { color: #e53935; }
+
+        .phone-wrap { display: flex; align-items: stretch; }
+        .phone-prefix {
+            padding: 10px 10px; background: #f0faf6;
+            border: 1.5px solid #ddd; border-right: none;
+            border-radius: 8px 0 0 8px;
+            font-size: 13px; font-weight: 800; color: #0a3d2e;
+            white-space: nowrap; display: flex; align-items: center;
+            min-width: 54px; justify-content: center;
+        }
+        .phone-wrap input { border-radius: 0 8px 8px 0 !important; border-left: none !important; }
+        .phone-wrap input:focus { border-color: #0a3d2e; border-left: 1.5px solid #0a3d2e !important; }
+
+        .btn-submit {
+            width: 100%; padding: 14px; background: #0a3d2e; color: #fff;
+            border: none; border-radius: 10px; font-size: 15px; font-weight: 800;
+            letter-spacing: 1px; cursor: pointer; margin-top: 8px; transition: background 0.2s;
+        }
+        .btn-submit:hover { background: #0d5c3a; }
+        .btn-submit:disabled { background: #aaa; cursor: not-allowed; }
+        .alert-error {
+            background: #fff0f0; border-left: 4px solid #e53935;
+            padding: 12px 14px; border-radius: 8px;
+            font-size: 13px; color: #c62828; margin-bottom: 18px;
+        }
+        .conditions {
+            background: #f0faf6; border-radius: 10px; padding: 14px 16px;
+            font-size: 12px; color: #333; margin-top: 12px; line-height: 1.4;
+        }
+        .cond-op { font-size: 13px; font-weight: 900; color: #0a3d2e; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 2px solid #0a3d2e; }
+        .cond-section { font-size: 11px; font-weight: 800; color: #0a3d2e; text-transform: uppercase; letter-spacing: 1px; margin: 8px 0 3px; }
+        .cond-item { margin-left: 6px; color: #444; margin-bottom: 2px; }
+        .cond-stop { color: #c62828; }
+
+        /* Tableau des lots */
+        .lots-rule { font-size: 11px; color: #555; margin: 4px 0 10px; line-height: 1.5; }
+        .lots-rule strong { color: #0a3d2e; }
+        .lots-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 10px; }
+        .lots-table thead tr { background: #1a1a2e; color: #fff; }
+        .lots-table thead th { padding: 7px 8px; font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; text-align: left; }
+        .lots-table thead th:last-child { text-align: right; color: #4ade80; }
+        .lots-table tbody tr { border-bottom: 1px solid #e0efe8; }
+        .lots-table tbody td { padding: 7px 8px; vertical-align: middle; }
+        .lot-badge { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; font-size: 12px; }
+        .lot-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+        .dot-std  { background: #f59e0b; }
+        .dot-perf { background: #3b82f6; }
+        .dot-exp  { background: #8b5cf6; }
+        .dot-elite{ background: #22c55e; }
+        .lot-comp { color: #555; font-size: 11px; }
+        .lot-total { font-weight: 900; color: #1a1a2e; font-size: 13px; }
+        .lot-price { font-weight: 900; color: #16a34a; font-size: 13px; text-align: right; }
+
+        /* Séparateur pub → formulaire */
+        .form-separator { border: none; border-top: 2px dashed #b2dfcf; margin: 18px 0 14px; }
+        .form-intro { font-size: 12px; color: #558f70; text-align: center; margin-bottom: 14px; font-style: italic; }
+
+        /* Encadré GENIUS */
+        .genius-box { border: 1.5px solid #22c55e; border-radius: 10px; padding: 10px 12px; margin: 8px 0; background: #f0fff4; display: flex; gap: 10px; align-items: flex-start; }
+        .genius-avatar { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
+        .genius-body { flex: 1; }
+        .genius-title { font-weight: 900; font-size: 12px; color: #0a3d2e; margin-bottom: 4px; }
+        .genius-example { font-size: 11px; color: #333; line-height: 1.7; }
+        .genius-example .tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-weight: 800; font-size: 10px; margin: 1px 2px; }
+        .tag-perf  { background: #dbeafe; color: #1d4ed8; }
+        .tag-std   { background: #fef3c7; color: #b45309; }
+        .genius-result { font-weight: 900; color: #16a34a; font-size: 13px; }
+        .genius-note { font-size: 10px; color: #c62828; font-style: italic; margin-top: 4px; }
+        .genius-cta { font-weight: 900; color: #0a3d2e; font-style: italic; font-size: 11px; margin-top: 4px; }
+
+        /* Bannière GENIUS */
+        .genius-banner {
+            margin: 10px 0 4px;
+            background: linear-gradient(135deg, #b91c1c, #d97706);
+            border-radius: 8px; padding: 10px 14px;
+            text-align: center; color: #fff;
+            font-weight: 900; font-size: 12px; letter-spacing: 0.3px;
+        }
+        .genius-banner-sub { font-size: 10px; font-weight: 400; font-style: italic; opacity: 0.9; margin-top: 3px; }
+        .checkbox-wrap { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; }
+        .checkbox-wrap input[type=checkbox] { width: 18px; height: 18px; flex-shrink: 0; margin-top: 2px; cursor: pointer; accent-color: #0a3d2e; }
+        .checkbox-wrap span { font-size: 12px; color: #333; line-height: 1.6; font-weight: 600; }
+        .success-wrap { text-align: center; padding: 30px 0 20px; }
+        .success-icon { font-size: 52px; margin-bottom: 14px; }
+        .success-title { font-size: 20px; font-weight: 800; color: #0a3d2e; margin-bottom: 10px; }
+        .success-text { font-size: 14px; color: #555; line-height: 1.6; }
+
+        /* Checkboxes intérêts */
+        .act-checks { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 14px; }
+        .act-check-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 8px; border: 1.5px solid #ddd; background: #fafafa; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+        .act-check-item:has(input:checked) { border-color: #0a3d2e; background: #f0faf6; }
+        .act-check-item input[type=checkbox] { width: 17px; height: 17px; flex-shrink: 0; margin-top: 2px; accent-color: #0a3d2e; cursor: pointer; }
+        .act-check-label { font-size: 12px; color: #444; line-height: 1.5; }
+        .act-check-label strong { color: #0a3d2e; font-size: 13px; display: block; margin-bottom: 2px; }
+    </style>
+</head>
+<body>
+
+<div class="logo-wrap">
+    <div class="logo-text">TOKTOW</div>
+    <span class="logo-sub">PLATEFORME PARTENAIRES</span>
+</div>
+
+<div class="card">
+<div class="card-header">
+    <div class="card-header-title">TOKTOW</div>
+    <div class="card-header-sub">TOKTOW, la garantie d'un partenaire qui tient ses engagements</div>
+</div>
+<div class="card-body">
+
+{% if success %}
+<div class="success-wrap">
+    <div class="success-icon">✅</div>
+    <div class="success-title">Demande envoyée !</div>
+    <p class="success-text">
+        Votre demande de partenariat a bien été reçue.<br>
+        Notre équipe va l'examiner et vous contactera dans les <strong>48 heures</strong>
+        à l'adresse email indiquée.
+    </p>
+</div>
+
+{% else %}
+
+<!-- ══ 1. SECTION PUB ══ -->
+<div class="card-title">DEVENEZ PARTENAIRE TOKTOW</div>
+<p class="card-subtitle">
+    Vous avez un centre d'appel performant ? TOKTOW vous offre
+    <strong>3 opportunités</strong> pour un départ immédiat et une rentabilité qui explose !
+</p>
+
+<div class="conditions">
+    <div class="cond-op">Activité 1 : Prise de RDV</div>
+    <div class="cond-item" style="margin-top:3px;">
+        Prenez des RDVs <strong>DE QUALITÉ</strong> pour <strong>HelloStar.be Belgium</strong> — votre listing, votre VoIP.
+        <a href="https://hellostar.be" target="_blank" style="color:#0a3d2e;font-weight:700;">Voir le produit →</a>
+    </div>
+    <div class="cond-item" style="color:#666;">
+        Immobilier · Automobile · Finance &amp; Assurance · Voyage · Services à la personne · Franchise &amp; Réseaux · Distributeurs · Métiers de bouche · RH
+    </div>
+
+    <div class="cond-section">💶 Rémunération — jusqu'à 22 € / RDV</div>
+    <div class="lots-rule">
+        Lot de <strong>5 RDVs</strong> · Paiement <strong>chaque lundi</strong> (MoneyGram) · Timing S+1
+    </div>
+
+    <table class="lots-table">
+        <thead>
+            <tr>
+                <th>Niveau</th>
+                <th>Composition du lot</th>
+                <th>Total lot</th>
+                <th>Prix / RDV</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><span class="lot-badge"><span class="lot-dot dot-std"></span>Lot Standard</span></td>
+                <td class="lot-comp">2 ventes OK + 3 refus</td>
+                <td class="lot-total">50 €</td>
+                <td class="lot-price">10 € / RDV</td>
+            </tr>
+            <tr>
+                <td><span class="lot-badge"><span class="lot-dot dot-perf"></span>Lot Performant</span></td>
+                <td class="lot-comp">3 ventes OK + 2 refus</td>
+                <td class="lot-total">65 €</td>
+                <td class="lot-price">13 € / RDV</td>
+            </tr>
+            <tr>
+                <td><span class="lot-badge"><span class="lot-dot dot-exp"></span>Lot Expert</span></td>
+                <td class="lot-comp">4 ventes OK + 1 refus</td>
+                <td class="lot-total">85 €</td>
+                <td class="lot-price">17 € / RDV</td>
+            </tr>
+            <tr style="background:#f0fff4;">
+                <td><span class="lot-badge"><span class="lot-dot dot-elite"></span><strong>Lot Élite</strong></span></td>
+                <td class="lot-comp">5 ventes OK + 0 refus</td>
+                <td class="lot-total">110 €</td>
+                <td class="lot-price" style="font-size:14px;">22 € / RDV</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="genius-box">
+        <img src="/static/genius.png" class="genius-avatar" alt="GENIUS">
+        <div class="genius-body">
+            <div class="genius-title">💡 GENIUS maximise votre paiement</div>
+            <div class="genius-example">
+                Pool : 5 ventes OK + 5 refus (10 RDVs)<br>
+                <span class="tag tag-perf">Lot Performant</span> 3v + 2r = 65 €
+                &nbsp;+&nbsp;
+                <span class="tag tag-std">Lot Standard</span> 2v + 3r = 50 €
+                &nbsp;=&nbsp;<span class="genius-result">115 €</span>
+                <div class="genius-note">1 seul Lot Élite = 110 € → vous auriez perdu 5 € !</div>
+                <div class="genius-cta">Faites toujours confiance à votre GENIUS.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="genius-banner">
+        <img src="/static/genius.png" style="width:22px;height:22px;border-radius:4px;vertical-align:middle;margin-right:6px;" alt="">
+        GENIUS, donne-moi ma meilleure combinaison de facturation !
+        <div class="genius-banner-sub">GENIUS analyse vos RDVs et propose instantanément la combinaison la plus avantageuse.</div>
+    </div>
+
+    <div class="cond-section">✅ Obligations du partenaire</div>
+    <div class="cond-item">• 1 — Encoder chaque RDV sur la plateforme TOKTOW</div>
+    <div class="cond-item">• 2 — Joindre l'enregistrement audio de chaque RDV</div>
+</div>
+
+<!-- ══ ACTIVITÉ 2 : VENTE EN LIGNE HELLOSTAR.BE ══ -->
+<div class="conditions" style="margin-top:16px;">
+    <div class="cond-op">Activité 2 : Vente en ligne — hellostar.be</div>
+    <div class="cond-item" style="margin-top:3px;">
+        Vous avez une équipe commerciale et souhaitez vendre les produits
+        <strong>HelloStar.be</strong> ? Devenez affilié et touchez une commission
+        progressive sur votre chiffre d'affaires mensuel.
+        <a href="https://www.hellostar.be" target="_blank" style="color:#0a3d2e;font-weight:700;">Voir le produit →</a>
+    </div>
+
+    <div class="cond-section">💶 Barème de commission sur CA mensuel</div>
+    <div class="lots-rule">La tranche s'applique au <strong>CA total du mois</strong>.</div>
+    <table class="lots-table">
+        <thead>
+            <tr>
+                <th>Tranche de CA</th>
+                <th></th>
+                <th></th>
+                <th style="text-align:right;color:#4ade80;">Commission</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td colspan="3">De 0 € à 1 000 €</td>
+                <td class="lot-price">20 %</td>
+            </tr>
+            <tr>
+                <td colspan="3">De 1 000 € à 2 000 €</td>
+                <td class="lot-price">30 %</td>
+            </tr>
+            <tr style="background:#f0fff4;">
+                <td colspan="3"><strong>Au-delà de 2 000 €</strong></td>
+                <td class="lot-price" style="font-size:14px;">40 %</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="cond-section">📅 Paiement</div>
+    <div class="lots-rule">Paiement <strong>chaque lundi</strong> (MoneyGram) · Timing S+1.</div>
+
+    <div class="cond-section">✅ Obligations du partenaire</div>
+    <div class="cond-item">• 1 — Encoder chaque vente sur la plateforme TOKTOW</div>
+    <div class="cond-item">• 2 — Joindre le justificatif de commande client</div>
+</div>
+
+<!-- ══ ACTIVITÉ 3 : VENTE PRODUITS SUR LA PLATEFORME ══ -->
+<div class="conditions" style="margin-top:16px;">
+    <div class="cond-op">Activité 3 : Marketplace TOKTOW</div>
+    <div class="cond-item" style="margin-top:3px;">
+        Vous êtes en Tunisie ou ailleurs, vous avez de bons produits et une équipe de vente —
+        mais <strong>pas de solution de paiement en ligne</strong> pour vendre
+        en France, en Belgique et dans 10 autres destinations ? <strong>TOKTOW est votre solution.</strong>
+    </div>
+
+    <div class="cond-section">🔄 Comment ça marche ?</div>
+    <div class="cond-item">• 1 — Vous publiez vos produits sur TOKTOW (descriptif + photo + prix)</div>
+    <div class="cond-item">• 2 — Votre équipe vend <strong>par téléphone</strong> et dirige le client vers votre page TOKTOW</div>
+    <div class="cond-item">• 3 — Le client choisit et <strong>paie en ligne</strong> via notre solution de paiement sécurisée</div>
+    <div class="cond-item">• 4 — TOKTOW vous <strong>rétrocède le montant</strong> encaissé, déduction faite d'une commission de service</div>
+
+    <div class="cond-section">💶 Rétrocession</div>
+    <div class="cond-item">
+        Paiement <strong>chaque lundi</strong> · Timing S+1.<br>
+        <span style="color:#c62828;font-size:11px;font-style:italic;">Commission TOKTOW communiquée à l'activation de votre compte partenaire.</span>
+    </div>
+
+    <div class="cond-section">✅ Vos avantages</div>
+    <div class="cond-item">• Aucune infrastructure de paiement à mettre en place</div>
+    <div class="cond-item">• Vos clients européens paient en toute sécurité, en euros</div>
+    <div class="cond-item">• Vous encaissez chaque lundi — garanti par TOKTOW</div>
+</div>
+
+<!-- ══ 2. FORMULAIRE COORDONNÉES ══ -->
+<hr class="form-separator">
+<p class="form-intro">Remplissez le formulaire — notre équipe vous contactera sous 48h.</p>
+
+{% if error %}
+<div class="alert-error">⚠ {{ error }}</div>
+{% endif %}
+
+<form method="post" action="/rejoindre" id="form-demande" novalidate>
+
+    <!-- ── SOCIÉTÉ ── -->
+    <div class="section-title">Votre société</div>
+
+    <div class="row">
+        <div class="field" style="flex:2">
+            <label>Raison sociale <span class="req">*</span></label>
+            <input type="text" name="nom_societe" required
+                   value="{{ form.nom_societe if form else '' }}"
+                   placeholder="CallPro Tunis SARL">
+        </div>
+        <div class="field" style="flex:1">
+            <label>Pays <span class="req">*</span></label>
+            <select name="pays" id="select-pays" onchange="updatePays()">
+                <option value="Tunisie"  {% if not form or form.pays == 'Tunisie'  %}selected{% endif %}>Tunisie</option>
+                <option value="Maroc"    {% if form and form.pays == 'Maroc'    %}selected{% endif %}>Maroc</option>
+                <option value="Algérie"  {% if form and form.pays == 'Algérie'  %}selected{% endif %}>Algérie</option>
+                <option value="France"   {% if form and form.pays == 'France'   %}selected{% endif %}>France</option>
+                <option value="Belgique"      {% if form and form.pays == 'Belgique'      %}selected{% endif %}>Belgique</option>
+                <option value="España"       {% if form and form.pays == 'España'       %}selected{% endif %}>España</option>
+                <option value="Deutschland"  {% if form and form.pays == 'Deutschland'  %}selected{% endif %}>Deutschland</option>
+                <option value="Italia"       {% if form and form.pays == 'Italia'       %}selected{% endif %}>Italia</option>
+                <option value="Nederland"    {% if form and form.pays == 'Nederland'    %}selected{% endif %}>Nederland</option>
+                <option value="Portugal"     {% if form and form.pays == 'Portugal'     %}selected{% endif %}>Portugal</option>
+                <option value="Schweiz"      {% if form and form.pays == 'Schweiz'      %}selected{% endif %}>Schweiz</option>
+                <option value="Luxembourg"   {% if form and form.pays == 'Luxembourg'   %}selected{% endif %}>Luxembourg</option>
+                <option value="Polska"       {% if form and form.pays == 'Polska'       %}selected{% endif %}>Polska</option>
+                <option value="United Kingdom" {% if form and form.pays == 'United Kingdom' %}selected{% endif %}>United Kingdom</option>
+                <option value="Canada"       {% if form and form.pays == 'Canada'       %}selected{% endif %}>Canada</option>
+                <option value="Autre"        {% if form and form.pays == 'Autre'        %}selected{% endif %}>Autre</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="field" style="max-width:220px;">
+        <label>Date de création <span class="req">*</span></label>
+        <input type="date" name="date_creation" required
+               value="{{ form.date_creation if form else '' }}">
+    </div>
+
+    <!-- ── ADRESSE ── -->
+    <div class="section-title">Siège social</div>
+
+    <div class="field">
+        <label>Adresse (rue, numéro) <span class="req">*</span></label>
+        <input type="text" name="adresse_rue" required
+               value="{{ form.adresse_rue if form else '' }}"
+               placeholder="12 Rue de la République">
+    </div>
+
+    <div class="row">
+        <div class="field" style="flex:1">
+            <label>Code postal <span class="req">*</span></label>
+            <input type="text" name="adresse_cp" required
+                   value="{{ form.adresse_cp if form else '' }}"
+                   placeholder="1000">
+        </div>
+        <div class="field" style="flex:2">
+            <label>Ville <span class="req">*</span></label>
+            <input type="text" name="adresse_ville" required
+                   value="{{ form.adresse_ville if form else '' }}"
+                   placeholder="Tunis">
+        </div>
+    </div>
+
+    <div class="field">
+        <label id="label-region">Gouvernorat <span class="req">*</span></label>
+        <input type="text" name="region" required id="field-region"
+               value="{{ form.region if form else '' }}"
+               placeholder="Tunis">
+    </div>
+
+    <!-- ── INFOS LÉGALES ── -->
+    <div class="section-title">Informations légales</div>
+
+    <div class="row">
+        <div class="field">
+            <label id="label-tva">Matricule fiscal <span class="req">*</span></label>
+            <input type="text" name="num_tva" id="field-tva" required
+                   value="{{ form.num_tva if form else '' }}"
+                   placeholder="1234567/A/M/000"
+                   autocomplete="off">
+            <div class="field-msg" id="msg-tva"></div>
+        </div>
+        <div class="field">
+            <label id="label-rc">RC (Registre du Commerce)</label>
+            <input type="text" name="num_rc" id="field-rc"
+                   value="{{ form.num_rc if form else '' }}"
+                   placeholder="B12345678">
+        </div>
+    </div>
+
+    <!-- ── RESPONSABLE ── -->
+    <div class="section-title">Responsable du compte</div>
+
+    <div class="row">
+        <div class="field">
+            <label>Prénom <span class="req">*</span></label>
+            <input type="text" name="prenom_responsable" required
+                   value="{{ form.prenom_responsable if form else '' }}" placeholder="Prénom">
+        </div>
+        <div class="field">
+            <label>Nom <span class="req">*</span></label>
+            <input type="text" name="nom_responsable" required
+                   value="{{ form.nom_responsable if form else '' }}" placeholder="Nom de famille">
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="field">
+            <label>Email professionnel <span class="req">*</span></label>
+            <input type="email" name="email" id="field-email" required
+                   value="{{ form.email if form else '' }}" placeholder="responsable@societe.com"
+                   autocomplete="off">
+            <div class="field-msg" id="msg-email"></div>
+        </div>
+        <div class="field">
+            <label>Téléphone <span class="req">*</span></label>
+            <div class="phone-wrap">
+                <span class="phone-prefix" id="phone-prefix">+216</span>
+                <input type="tel" name="telephone" id="field-tel" required
+                       value="{{ form.telephone if form else '' }}"
+                       placeholder="XX XXX XXX" autocomplete="off">
+            </div>
+            <div class="field-msg" id="msg-tel"></div>
+        </div>
+    </div>
+
+    <!-- ── MESSAGE ── -->
+    <div class="section-title">Message (optionnel)</div>
+    <div class="field">
+        <textarea name="message" placeholder="Présentez votre centre, votre expérience, vos marchés cibles...">{{ form.message if form else '' }}</textarea>
+    </div>
+
+    <!-- ── INTÉRÊTS ── -->
+    <div class="section-title">Je suis intéressé par</div>
+    <div class="act-checks">
+        <label class="act-check-item">
+            <input type="checkbox" name="activite_rdv" value="1">
+            <span class="act-check-label">
+                <strong>Activité 1 — Prise de RDV</strong>
+                Prendre des rendez-vous qualifiés pour HelloStar.be (jusqu'à 22 €/RDV)
+            </span>
+        </label>
+        <label class="act-check-item">
+            <input type="checkbox" name="activite_vente_ligne" value="1">
+            <span class="act-check-label">
+                <strong>Activité 2 — Vente en ligne hellostar.be</strong>
+                Commission progressive de 20 % à 40 % sur chiffre d'affaires
+            </span>
+        </label>
+        <label class="act-check-item">
+            <input type="checkbox" name="activite_vente_produits" value="1">
+            <span class="act-check-label">
+                <strong>Activité 3 — Marketplace TOKTOW</strong>
+                Publiez vos produits, vendez par téléphone, encaissez en toute sécurité
+            </span>
+        </label>
+    </div>
+
+    <div class="checkbox-wrap">
+        <input type="checkbox" name="accepte_conditions" id="chk-conditions" required onchange="updateBtn()">
+        <span>J'ai lu et j'accepte les conditions de partenariat TOKTOW,
+              et m'engage à la plus grande probité dans celui-ci.</span>
+    </div>
+
+    <button type="submit" class="btn-submit" id="btn-submit" disabled>ENVOYER MA DEMANDE</button>
+
+</form>
+{% endif %}
+
+</div>
+</div>
+
+<script>
+const PAYS_CONFIG = {
+    'Tunisie':  { prefix: '+216', region: 'Gouvernorat',             region_ph: 'Tunis',          tva: 'Matricule fiscal',          tva_ph: '1234567/A/M/000',   rc: 'RC (Registre du Commerce)', rc_ph: 'B12345678' },
+    'Maroc':    { prefix: '+212', region: 'Région / Province',       region_ph: 'Grand Casablanca',tva: 'ICE (Identifiant Commun)',  tva_ph: '000123456789012',   rc: 'RC (Registre du Commerce)', rc_ph: 'RC 12345' },
+    'Algérie':  { prefix: '+213', region: 'Wilaya',                  region_ph: 'Alger',           tva: 'NIF (N° Identification)',   tva_ph: '000012345678901',   rc: 'RC (Registre du Commerce)', rc_ph: '12/00-0012345' },
+    'France':   { prefix: '+33',  region: 'Département',             region_ph: 'Île-de-France',   tva: 'TVA intra-UE',             tva_ph: 'FR 00 123456789',   rc: 'SIRET / RCS',               rc_ph: '12345678900012' },
+    'Belgique': { prefix: '+32',  region: 'Province',                region_ph: 'Anvers',          tva: 'TVA (BE)',                  tva_ph: 'BE 0xxx xxx xxx',   rc: 'BCE / KBO',                 rc_ph: '0xxx.xxx.xxx' },
+    'España':       { prefix: '+34',  region: 'Provincia/Comunidad', region_ph: 'Madrid',         tva: 'NIF / CIF',             tva_ph: 'B12345678',            rc: 'Registro Mercantil',   rc_ph: 'RM 123456' },
+    'Deutschland':  { prefix: '+49',  region: 'Bundesland',          region_ph: 'Bayern',         tva: 'USt-IdNr.',             tva_ph: 'DE123456789',          rc: 'Handelsregister',      rc_ph: 'HRB 12345' },
+    'Italia':       { prefix: '+39',  region: 'Regione',             region_ph: 'Lombardia',      tva: 'Codice Fiscale',        tva_ph: '12345678901',          rc: 'REA / CCIAA',          rc_ph: 'MI-123456' },
+    'Nederland':    { prefix: '+31',  region: 'Provincie',           region_ph: 'Noord-Holland',  tva: 'BTW-nummer',            tva_ph: 'NL123456789B01',       rc: 'KvK-nummer',           rc_ph: '12345678' },
+    'Portugal':     { prefix: '+351', region: 'Distrito / Região',   region_ph: 'Lisboa',         tva: 'NIF',                   tva_ph: '123456789',            rc: 'NIPC',                 rc_ph: '123456789' },
+    'Schweiz':      { prefix: '+41',  region: 'Kanton / Canton',     region_ph: 'Zürich',         tva: 'UID / IDE',             tva_ph: 'CHE-123.456.789',      rc: 'Handelsregister',      rc_ph: 'CH-123.4.567.890-1' },
+    'Luxembourg':   { prefix: '+352', region: 'Canton',              region_ph: 'Luxembourg',     tva: 'TVA (LU)',              tva_ph: 'LU12345678',           rc: 'RCS Luxembourg',       rc_ph: 'B 123456' },
+    'Polska':       { prefix: '+48',  region: 'Województwo',         region_ph: 'Mazowieckie',    tva: 'NIP',                   tva_ph: '1234567890',           rc: 'KRS',                  rc_ph: '0001234567' },
+    'United Kingdom': { prefix: '+44', region: 'County',             region_ph: 'London',         tva: 'VAT Number',            tva_ph: 'GB123456789',          rc: 'Companies House',      rc_ph: '12345678' },
+    'Canada':       { prefix: '+1',   region: 'Province',            region_ph: 'Ontario',        tva: 'GST/HST Number',        tva_ph: '123456789RT0001',      rc: 'Business Number',      rc_ph: '123456789' },
+    'Autre':        { prefix: '',     region: 'Division administrative', region_ph: 'Région',     tva: 'TVA / Tax ID',          tva_ph: '',                     rc: 'Registre légal',       rc_ph: '' },
+};
+
+function updatePays() {
+    const pays = document.getElementById('select-pays').value;
+    const cfg = PAYS_CONFIG[pays] || PAYS_CONFIG['Autre'];
+
+    // Préfixe téléphone
+    const badge = document.getElementById('phone-prefix');
+    const telInput = document.getElementById('field-tel');
+    badge.textContent = cfg.prefix || '—';
+    telInput.value = '';
+    telInput.placeholder = cfg.prefix ? cfg.prefix + ' XX XXX XXX' : 'Votre numéro complet';
+    telInput.className = '';
+    document.getElementById('msg-tel').textContent = '';
+    telOk = false; updateBtn();
+
+    // Labels dynamiques
+    document.getElementById('label-region').innerHTML = cfg.region + ' <span class="req">*</span>';
+    document.getElementById('field-region').placeholder = cfg.region_ph;
+
+    document.getElementById('label-tva').innerHTML = cfg.tva + ' <span class="req">*</span>';
+    document.getElementById('field-tva').placeholder = cfg.tva_ph;
+
+    document.getElementById('label-rc').textContent = cfg.rc;
+    document.getElementById('field-rc').placeholder = cfg.rc_ph;
+}
+
+// ─── Vérification email ───
+let emailOk = false, telOk = false;
+
+async function checkEmail() {
+    const input = document.getElementById('field-email');
+    const msg = document.getElementById('msg-email');
+    const val = input.value.trim();
+    if (!val || !val.includes('@')) { msg.textContent = ''; input.className = ''; emailOk = false; updateBtn(); return; }
+    msg.textContent = '⏳ Vérification...'; msg.className = 'field-msg';
+    try {
+        const r = await fetch('/rejoindre/check-email?email=' + encodeURIComponent(val));
+        const d = await r.json();
+        if (d.disponible) {
+            input.classList.add('ok'); input.classList.remove('err');
+            msg.textContent = '✓ Email disponible'; msg.className = 'field-msg ok';
+            emailOk = true;
+        } else {
+            input.classList.add('err'); input.classList.remove('ok');
+            msg.textContent = '✗ ' + d.msg; msg.className = 'field-msg err';
+            emailOk = false;
+        }
+    } catch(e) { msg.textContent = ''; emailOk = true; }
+    updateBtn();
+}
+
+async function checkTel() {
+    const input = document.getElementById('field-tel');
+    const msg = document.getElementById('msg-tel');
+    const val = input.value.trim();
+    if (!val || val.replace(/[\s\-\.()]/g,'').length < 6) {
+        msg.textContent = ''; input.className = ''; telOk = false; updateBtn(); return;
+    }
+    msg.textContent = '⏳ Vérification...'; msg.className = 'field-msg';
+    try {
+        const r = await fetch('/rejoindre/check-tel?telephone=' + encodeURIComponent(val));
+        const d = await r.json();
+        if (d.disponible) {
+            input.classList.add('ok'); input.classList.remove('err');
+            msg.textContent = '✓ Numéro disponible'; msg.className = 'field-msg ok';
+            telOk = true;
+        } else {
+            input.classList.add('err'); input.classList.remove('ok');
+            msg.textContent = '✗ ' + d.msg; msg.className = 'field-msg err';
+            telOk = false;
+        }
+    } catch(e) { msg.textContent = ''; telOk = true; }
+    updateBtn();
+}
+
+async function checkFiscal() {
+    const pays = document.getElementById('select-pays').value;
+    const input = document.getElementById('field-tva');
+    const msg = document.getElementById('msg-tva');
+    if (!input || !msg) return;
+    const val = input.value.trim();
+    if (val.length < 4) { msg.textContent = ''; input.className = ''; return; }
+    msg.textContent = '⏳ Vérification...'; msg.className = 'field-msg';
+    try {
+        const r = await fetch('/rejoindre/check-fiscal?pays=' + encodeURIComponent(pays) + '&num=' + encodeURIComponent(val));
+        const d = await r.json();
+        if (d.found === true) {
+            input.classList.add('ok'); input.classList.remove('err');
+            msg.textContent = d.msg; msg.className = 'field-msg ok';
+        } else if (d.found === false) {
+            input.classList.add('err'); input.classList.remove('ok');
+            msg.textContent = d.msg; msg.className = 'field-msg err';
+        } else {
+            input.classList.remove('ok', 'err');
+            msg.textContent = d.msg; msg.className = 'field-msg'; msg.style.color = '#888';
+        }
+    } catch(e) { msg.textContent = ''; }
+}
+
+function updateBtn() {
+    const chk = document.getElementById('chk-conditions');
+    const btn = document.getElementById('btn-submit');
+    if (btn) btn.disabled = !emailOk || !telOk || !chk?.checked;
+}
+
+document.getElementById('field-email')?.addEventListener('blur', checkEmail);
+document.getElementById('field-tel')?.addEventListener('blur', checkTel);
+
+window.addEventListener('load', () => {
+    updatePays();
+    const e = document.getElementById('field-email');
+    const t = document.getElementById('field-tel');
+    if (e?.value) checkEmail(); else { emailOk = false; updateBtn(); }
+    if (t?.value) checkTel();   else { telOk = false;   updateBtn(); }
+    document.getElementById('field-tva')?.addEventListener('blur', checkFiscal);
+    // Re-vérifier si pays change
+    document.getElementById('select-pays')?.addEventListener('change', () => {
+        const tva = document.getElementById('field-tva');
+        if (tva?.value) checkFiscal();
+    });
+});
+</script>
+
+<div style="text-align:center;padding:24px 16px 10px;font-family:Arial,sans-serif;font-size:11px;color:#558f70;">
+    <strong style="color:#0a3d2e;">MERCURE &amp; CO</strong> · Anvers, Belgium<br>
+    TVA BE 524 352 306 · WS +32 472 291 150<br>
+    <a href="mailto:contact@hellostar.be" style="color:#0a3d2e;text-decoration:none;">contact@hellostar.be</a>
+    &nbsp;·&nbsp;
+    <a href="https://hellostar.be" target="_blank" style="color:#0a3d2e;text-decoration:none;">hellostar.be</a>
+</div>
+
+</body>
+</html>

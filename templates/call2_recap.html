@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Récap Call2 — TOKTOW{% endblock %}
+{% block body_class %}body-call2{% endblock %}
+{% block header_class %}header-call2{% endblock %}
+{% block screen_name %}CALL 2 — Récapitulatif paiements{% endblock %}
+
+{% block content %}
+<div class="recap-container">
+    <h1 class="page-title">Récapitulatif paiements</h1>
+
+    <div class="stats-top-row">
+        <div class="stat-card stat-green">
+            <div class="stat-val">{{ "%.2f"|format(stats.ca_encaisse.total) }} €</div>
+            <div class="stat-title">CA encaissé</div>
+        </div>
+        <div class="stat-card stat-blue">
+            <div class="stat-val">{{ stats.paiements_recus.nb }}</div>
+            <div class="stat-title">Paiements reçus</div>
+            <div class="stat-sub">{{ "%.2f"|format(stats.paiements_recus.total) }} € en attente onboarding</div>
+        </div>
+        <div class="stat-card stat-orange">
+            <div class="stat-val">{{ stats.bc_en_attente.nb }}</div>
+            <div class="stat-title">BC en attente traitement</div>
+            <div class="stat-sub">{{ "%.2f"|format(stats.bc_en_attente.total) }} € potentiel</div>
+        </div>
+    </div>
+
+    {% if par_mode %}
+    <div class="table-section">
+        <h2>Par mode de paiement</h2>
+        <table class="data-table">
+            <thead>
+                <tr><th>Mode</th><th>Nombre</th><th>Total</th></tr>
+            </thead>
+            <tbody>
+                {% for row in par_mode %}
+                <tr>
+                    <td>{{ row.mode_paiement or 'Non renseigné' }}</td>
+                    <td>{{ row.nb }}</td>
+                    <td>{{ "%.2f"|format(row.total) }} €</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <div class="table-section">
+        <h2>Dernières ventes</h2>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Agence</th>
+                    <th>Contact</th>
+                    <th>Pack</th>
+                    <th>Montant</th>
+                    <th>Paiement</th>
+                    <th>Date</th>
+                    <th>Agent</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in recent %}
+                <tr>
+                    <td>{{ row.nom_agence }}</td>
+                    <td>{{ row.prenom_contact or '' }} {{ row.nom_contact or '' }}</td>
+                    <td>{{ row.pack_commande or '—' }}</td>
+                    <td class="montant">{{ row.prix_final or '—' }} €</td>
+                    <td>{{ row.mode_paiement or '—' }}</td>
+                    <td>{{ (row.date_appel or '')[:10] }}</td>
+                    <td>{{ row.agent_nom }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="empty-cell">Aucune vente enregistrée</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="recap-nav">
+        <a href="/call2/prod" class="btn-primary">← Retour production</a>
+    </div>
+</div>
+{% endblock %}

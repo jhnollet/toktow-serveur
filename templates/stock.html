@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}Stock — TOKTOW{% endblock %}
+{% block body_class %}body-admin{% endblock %}
+{% block header_class %}header-admin{% endblock %}
+{% block screen_name %}Stock prospects{% endblock %}
+
+{% block content %}
+<div class="recap-container">
+    <h1 class="page-title">Gestion du stock</h1>
+
+    <div class="stats-top-row">
+        <div class="stat-card">
+            <div class="stat-val">{{ stats.total }}</div>
+            <div class="stat-title">Total prospects</div>
+        </div>
+        <div class="stat-card stat-orange">
+            <div class="stat-val">{{ stats.non_ok }}</div>
+            <div class="stat-title">Email non envoyé</div>
+            <div class="stat-sub">Invisibles Call1</div>
+        </div>
+        <div class="stat-card stat-green">
+            <div class="stat-val">{{ stats.ok }}</div>
+            <div class="stat-title">Email envoyé</div>
+            <div class="stat-sub">File Call1 active</div>
+        </div>
+        <div class="stat-card stat-blue">
+            <div class="stat-val">{{ stats.distribues }}</div>
+            <div class="stat-title">Distribués aux agents</div>
+        </div>
+    </div>
+
+    <!-- Import -->
+    <div class="panel">
+        <h2>Importer des prospects</h2>
+        <div class="import-zone" id="import-zone">
+            <form id="import-form" enctype="multipart/form-data">
+                <div class="upload-area" onclick="document.getElementById('file-input').click()">
+                    <div class="upload-icon">📁</div>
+                    <p>Cliquez ou glissez un fichier CSV ou XLSX</p>
+                    <p class="muted">Colonnes supportées : nom_agence, telephone, email, ville, province, hellovecard_url, ...</p>
+                </div>
+                <input type="file" id="file-input" name="file" accept=".csv,.xlsx,.xls" style="display:none"
+                       onchange="uploadFile(this)">
+            </form>
+            <div id="import-status" class="import-status" style="display:none"></div>
+        </div>
+    </div>
+
+    <!-- Envoi emails en masse -->
+    <div class="panel">
+        <h2>Envoi emails en masse</h2>
+        <p class="muted">Envoie le lien HelloVecard aux prospects avec statut <strong>non_ok_envoi_mail</strong>.</p>
+        <div class="email-batch-form">
+            <label>Taille du batch :</label>
+            <input type="number" id="batch-size" value="50" min="1" max="500">
+            <button type="button" class="btn-primary" onclick="envoyerEmailsBatch()">
+                📧 Envoyer le batch
+            </button>
+            <span id="email-status" class="lien-status"></span>
+        </div>
+    </div>
+
+    <!-- Liste prospects -->
+    <div class="panel">
+        <h2>Derniers prospects importés</h2>
+        <div class="table-actions">
+            <input type="text" id="search-prospects" placeholder="Rechercher..." class="search-input"
+                   oninput="filterTable()">
+        </div>
+        <div class="table-scroll">
+            <table class="data-table" id="prospects-table">
+                <thead>
+                    <tr>
+                        <th><input type="checkbox" id="select-all" onchange="toggleAll(this)"></th>
+                        <th>Agence</th>
+                        <th>Ville</th>
+                        <th>Province</th>
+                        <th>Téléphone</th>
+                        <th>Email</th>
+                        <th>Statut email</th>
+                        <th>HelloVecard</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in prospects %}
+                    <tr data-search="{{ p.nom_agence|lower }} {{ p.ville|lower if p.ville else '' }}">
+                        <td><input type="checkbox" class="row-check" value="{{ p.id }}"></td>
+                        <td>{{ p.nom_agence }}</td>
+                        <td>{{ p.ville or '—' }}</td>
+                        <td>{{ p.province or '—' }}</td>
+                        <td>{{ p.telephone or '—' }}</td>
+                        <td>{{ p.email or '—' }}</td>
+                        <td>
+                            <span class="status-pill {% if p.statut_email == 'ok_envoi_mail' %}pill-green{% else %}pill-gray{% endif %}">
+                                {% if p.statut_email == 'ok_envoi_mail' %}✓ Email envoyé{% else %}En attente{% endif %}
+                            </span>
+                        </td>
+                        <td>
+                            {% if p.hellovecard_url %}
+                            <a href="{{ p.hellovecard_url | ensure_url }}" target="_blank" class="link-small">Voir ↗</a>
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>
+                            <button type="button" class="btn-sm btn-danger"
+                                    onclick="supprimerProspect({{ p.id }}, '{{ p.nom_agence|e }}')">✗</button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="9" class="empty-cell">Aucun prospect importé</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="bulk-actions">
+            <button type="button" class="btn-secondary" onclick="marquerOkEmail()">
+                ✓ Marquer sélection comme email envoyé
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function uploadFile(input) {
+    if (!input.files[0]) return;
+    const status = document.getElementById('import-status');
+    status.style.display = 'block';
+    status.innerHTML = '⏳ Import en cours...';
+    status.className = 'import-status';
+
+    const fd = new FormData();
+    fd.append('file', input.files[0]);
+    try {
+        const r = await fetch('/stock/import', {method:'POST', body:fd});
+        const d = await r.json();
+        status.innerHTML = (d.ok ? '✓ ' : '✗ ') + d.msg;
+        if (d.errors && d.errors.length) {
+            status.innerHTML += '<br><small>' + d.errors.join('<br>') + '</small>';
+        }
+        status.className = 'import-status ' + (d.ok ? 'ok' : 'err');
+        if (d.ok) setTimeout(() => location.reload(), 2000);
+    } catch(e) {
+        status.innerHTML = '✗ Erreur réseau';
+        status.className = 'import-status err';
+    }
+}
+
+async function envoyerEmailsBatch() {
+    const n = document.getElementById('batch-size').value;
+    const status = document.getElementById('email-status');
+    status.textContent = 'Envoi en cours...';
+    status.className = 'lien-status';
+    const fd = new FormData();
+    fd.append('batch_size', n);
+    try {
+        const r = await fetch('/stock/envoyer-emails', {method:'POST', body:fd});
+        const d = await r.json();
+        status.textContent = d.msg;
+        status.className = 'lien-status ' + (d.ok ? 'ok' : 'err');
+        if (d.ok) setTimeout(() => location.reload(), 2000);
+    } catch(e) {
+        status.textContent = 'Erreur réseau';
+        status.className = 'lien-status err';
+    }
+}
+
+function toggleAll(cb) {
+    document.querySelectorAll('.row-check').forEach(c => c.checked = cb.checked);
+}
+
+async function marquerOkEmail() {
+    const ids = Array.from(document.querySelectorAll('.row-check:checked')).map(c => c.value);
+    if (!ids.length) { alert('Sélectionnez des prospects d\'abord.'); return; }
+    const fd = new FormData();
+    fd.append('prospect_ids', ids.join(','));
+    const r = await fetch('/stock/marquer-ok-email', {method:'POST', body:fd});
+    const d = await r.json();
+    alert(d.msg);
+    if (d.ok) location.reload();
+}
+
+async function supprimerProspect(id, nom) {
+    if (!confirm('Supprimer le prospect "' + nom + '" ?')) return;
+    const fd = new FormData();
+    fd.append('prospect_id', id);
+    await fetch('/stock/supprimer', {method:'POST', body:fd});
+    location.reload();
+}
+
+function filterTable() {
+    const q = document.getElementById('search-prospects').value.toLowerCase();
+    document.querySelectorAll('#prospects-table tbody tr[data-search]').forEach(tr => {
+        tr.style.display = tr.dataset.search.includes(q) ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}

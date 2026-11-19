@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Logs activité — TOKTOW{% endblock %}
+{% block screen_name %}LOGS{% endblock %}
+
+{% block content %}
+<div style="max-width:1200px;margin:18px auto;padding:0 16px;">
+
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+        <h2 style="font-size:18px;font-weight:800;color:#2C2C2A;margin:0;">
+            🔍 Journal d'activité
+        </h2>
+        <span style="font-size:12px;color:#888;">{{ logs|length }} entrée(s)</span>
+    </div>
+
+    <!-- Filtres -->
+    <form method="get" action="/logs" style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
+        <select name="agent_id" style="padding:6px 10px;border:1.5px solid #ccc;border-radius:6px;font-size:13px;">
+            <option value="">Tous les agents</option>
+            {% for a in agents_list %}
+            <option value="{{ a.id }}" {% if filter_agent_id == a.id %}selected{% endif %}>{{ a.nom }}</option>
+            {% endfor %}
+        </select>
+        <select name="action" style="padding:6px 10px;border:1.5px solid #ccc;border-radius:6px;font-size:13px;">
+            <option value="">Toutes les actions</option>
+            <option value="login" {% if filter_action=='login' %}selected{% endif %}>Connexion</option>
+            <option value="fiche_ouverte" {% if filter_action=='fiche_ouverte' %}selected{% endif %}>Fiche ouverte</option>
+            <option value="rappel_ouvert" {% if filter_action=='rappel_ouvert' %}selected{% endif %}>Rappel ouvert</option>
+            <option value="qualifie_rappeler" {% if filter_action=='qualifie_rappeler' %}selected{% endif %}>Qualifié — Rappeler</option>
+            <option value="qualifie_pas_repondu" {% if filter_action=='qualifie_pas_repondu' %}selected{% endif %}>Qualifié — Pas répondu</option>
+            <option value="qualifie_pas_interesse" {% if filter_action=='qualifie_pas_interesse' %}selected{% endif %}>Qualifié — Refus</option>
+            <option value="qualifie_bc_ok" {% if filter_action=='qualifie_bc_ok' %}selected{% endif %}>Qualifié — BC OK</option>
+            <option value="qualifie_rdv_pris" {% if filter_action=='qualifie_rdv_pris' %}selected{% endif %}>Qualifié — RDV</option>
+            <option value="qualifie_hors_cible" {% if filter_action=='qualifie_hors_cible' %}selected{% endif %}>Qualifié — Hors cible</option>
+            <option value="email_envoye" {% if filter_action=='email_envoye' %}selected{% endif %}>Email envoyé</option>
+        </select>
+        <select name="limit" style="padding:6px 10px;border:1.5px solid #ccc;border-radius:6px;font-size:13px;">
+            <option value="200" {% if request.query_params.get('limit','200')=='200' %}selected{% endif %}>200 derniers</option>
+            <option value="500" {% if request.query_params.get('limit')=='500' %}selected{% endif %}>500 derniers</option>
+            <option value="1000" {% if request.query_params.get('limit')=='1000' %}selected{% endif %}>1000 derniers</option>
+        </select>
+        <button type="submit" style="padding:6px 16px;background:#2C2C2A;color:#fff;border:none;border-radius:6px;font-size:13px;font-weight:700;cursor:pointer;">
+            Filtrer
+        </button>
+        <a href="/logs" style="padding:6px 12px;background:#eee;color:#555;border-radius:6px;font-size:13px;text-decoration:none;">
+            Réinitialiser
+        </a>
+    </form>
+
+    <!-- Table des logs -->
+    <table style="width:100%;border-collapse:collapse;font-size:12px;">
+        <thead>
+            <tr style="background:#2C2C2A;color:#fff;">
+                <th style="padding:8px 10px;text-align:left;">Date/heure</th>
+                <th style="padding:8px 10px;text-align:left;">Agent</th>
+                <th style="padding:8px 10px;text-align:left;">IP</th>
+                <th style="padding:8px 10px;text-align:left;">Action</th>
+                <th style="padding:8px 10px;text-align:left;">Agence</th>
+                <th style="padding:8px 10px;text-align:left;">Détails</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for log in logs %}
+        {% set action_colors = {
+            'login': '#1D9E75',
+            'fiche_ouverte': '#3B8BD4',
+            'rappel_ouvert': '#EF9F27',
+            'qualifie_bc_ok': '#639922',
+            'qualifie_rdv_pris': '#1D9E75',
+            'qualifie_pas_interesse': '#D85A30',
+            'qualifie_hors_cible': '#993C1D',
+            'qualifie_rappeler': '#EF9F27',
+            'qualifie_pas_repondu': '#888780',
+            'email_envoye': '#185FA5',
+        } %}
+        <tr style="border-bottom:1px solid #eee;{% if loop.index is odd %}background:#fafafa;{% endif %}">
+            <td style="padding:6px 10px;color:#555;white-space:nowrap;">
+                {% if log.created_at %}
+                    {% set dt = log.created_at[:16] %}
+                    {{ dt[8:10] }}/{{ dt[5:7] }}/{{ dt[:4] }} à {{ dt[11:16] }}
+                {% endif %}
+            </td>
+            <td style="padding:6px 10px;font-weight:600;">{{ log.agent_nom or '—' }}</td>
+            <td style="padding:6px 10px;color:#888;font-family:monospace;">{{ log.ip_address or '—' }}</td>
+            <td style="padding:6px 10px;">
+                <span style="background:{{ action_colors.get(log.action, '#aaa') }};color:#fff;
+                             padding:2px 7px;border-radius:10px;font-size:11px;font-weight:700;">
+                    {{ log.action | replace('_', ' ') }}
+                </span>
+            </td>
+            <td style="padding:6px 10px;">{{ log.nom_agence or '—' }}</td>
+            <td style="padding:6px 10px;color:#666;">{{ log.details or '' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="padding:20px;text-align:center;color:#888;">Aucun log enregistré</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+</div>
+{% endblock %}

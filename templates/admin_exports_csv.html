@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Exports CSV HelloVecard — TOKTOW{% endblock %}
+{% block screen_name %}Exports CSV{% endblock %}
+
+{% block content %}
+<div style="max-width:900px;margin:30px auto;padding:0 20px;">
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;">
+    <h2 style="margin:0;font-size:20px;color:#1a1a2e;">Exports CSV HelloVecard</h2>
+    <a href="/admin/suivi-partenaires" style="font-size:13px;color:#0d6efd;text-decoration:none;">← Retour Suivi Paiements</a>
+  </div>
+
+  <div style="background:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden;">
+    {% if files %}
+    <table style="width:100%;border-collapse:collapse;font-size:13px;">
+      <thead>
+        <tr style="background:#f8f9fa;">
+          <th style="padding:10px 16px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;color:#888;border-bottom:2px solid #eee;">Fichier</th>
+          <th style="padding:10px 16px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;color:#888;border-bottom:2px solid #eee;">Généré le</th>
+          <th style="padding:10px 16px;text-align:right;font-size:10px;font-weight:700;text-transform:uppercase;color:#888;border-bottom:2px solid #eee;">Taille</th>
+          <th style="padding:10px 16px;text-align:center;font-size:10px;font-weight:700;text-transform:uppercase;color:#888;border-bottom:2px solid #eee;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for f in files %}
+      <tr style="border-bottom:1px solid #f5f5f5;">
+        <td style="padding:10px 16px;font-weight:600;color:#1a1a2e;">{{ f.name }}</td>
+        <td style="padding:10px 16px;color:#666;">{{ f.date }}</td>
+        <td style="padding:10px 16px;text-align:right;color:#888;">{{ f.size }} Ko</td>
+        <td style="padding:10px 16px;text-align:center;">
+          <a href="{{ f.url }}" download
+             style="padding:4px 12px;background:#e8f4fd;color:#0d6efd;border-radius:4px;font-size:11px;font-weight:600;text-decoration:none;">
+            ⬇ Télécharger
+          </a>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div style="text-align:center;padding:50px;color:#aaa;">Aucun fichier CSV généré pour l'instant.</div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

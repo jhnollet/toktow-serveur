@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Liste Rappels — TOKTOW{% endblock %}
+{% block body_class %}body-call2{% endblock %}
+{% block header_class %}header-call2{% endblock %}
+{% block screen_name %}LISTE RAPPELS{% endblock %}
+
+{% block extra_head %}
+<style>
+.rplt { border-collapse: collapse; width: 100%; font-size: 11px; font-family: Arial, sans-serif; }
+.rplt th {
+    background: #FFFF00; color: #000;
+    border: 1px solid #999; padding: 4px 5px;
+    text-align: left; font-weight: 700; white-space: nowrap;
+}
+.rplt td {
+    border: 1px solid #bbb; padding: 0 5px;
+    height: 6mm; vertical-align: middle; white-space: nowrap; background: #fff;
+}
+.rplt tr.row-note td {
+    background: #f9f9f9; color: #555; font-style: italic;
+    font-size: 10px; padding: 0 5px; border-top: none; height: 6mm;
+}
+.rplt tr.row-sep td {
+    height: 6mm; border: none; background: transparent; padding: 0;
+}
+.rplt td.td-rappel { background: #fff8e1; font-weight: 700; color: #EF9F27; }
+.rplt td.td-btn    { background: #FFFF99; text-align: center; }
+.rplt tr.row-data:hover td { background: #fff3e0; }
+.rplt tr.row-data:hover td.td-rappel { background: #ffe0b2; }
+.rplt tr.row-data:hover td.td-btn    { background: #ffe566; }
+.rpl-tabs { display: flex; gap: 0; margin-bottom: 0; }
+.rpl-tab {
+    padding: 6px 18px; font-size: 12px; font-weight: 700;
+    text-decoration: none; border: 1px solid #bbb;
+    border-bottom: none; border-radius: 6px 6px 0 0;
+    background: #e8e8e8; color: #555;
+}
+.rpl-tab.active { background: #EF9F27; color: #fff; border-color: #EF9F27; }
+.rpl-tab:hover:not(.active) { background: #d0d8e8; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="padding:10px 14px;">
+
+    <div class="rpl-tabs">
+        <a href="/call2/bc-list"     class="rpl-tab">📋 BC OK</a>
+        <a href="/call2/rdv-list"    class="rpl-tab">📅 Liste RDV</a>
+        <a href="/call2/rappel-list" class="rpl-tab active">🔔 Rappels</a>
+        <a href="/call2/agenda"      class="rpl-tab">🗓 Agenda</a>
+    </div>
+
+    <div style="border:1px solid #bbb;padding:8px 10px;background:#fff;margin-bottom:8px;
+                display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:12px;font-weight:700;color:#EF9F27;">
+            🔔 Rappels en attente — <strong>{{ rappels|length }}</strong> dossier(s)
+        </span>
+        <span style="font-size:11px;color:#888;">{{ today_iso[8:10] }}/{{ today_iso[5:7] }}/{{ today_iso[:4] }}</span>
+    </div>
+
+    <div id="rpl-filtres" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;">
+        <label style="font-size:12px;">Du <input type="date" id="f-du" oninput="filtrerRappels()" style="border:1px solid #bbb;border-radius:4px;padding:4px 6px;font-size:12px;"></label>
+        <label style="font-size:12px;">au <input type="date" id="f-au" oninput="filtrerRappels()" style="border:1px solid #bbb;border-radius:4px;padding:4px 6px;font-size:12px;"></label>
+        <button type="button" onclick="rapJour(0)" style="border:1px solid #bbb;background:#f4f4f4;border-radius:4px;padding:5px 10px;font-size:12px;cursor:pointer;">Aujourd'hui</button>
+        <button type="button" onclick="rapJour(1)" style="border:1px solid #bbb;background:#f4f4f4;border-radius:4px;padding:5px 10px;font-size:12px;cursor:pointer;">Demain</button>
+        <button type="button" onclick="viderFiltresRappels()" style="border:1px solid #bbb;background:#f4f4f4;border-radius:4px;padding:5px 10px;font-size:12px;cursor:pointer;">✕ Tout afficher</button>
+        <span id="f-compte" style="font-size:12px;color:#666;"></span>
+        <span style="font-size:11px;color:#888;">Classés par date puis par heure.</span>
+    </div>
+
+    <div style="overflow-x:auto;">
+    <table class="rplt">
+        <thead>
+            <tr>
+                <th>date rappel</th>
+                <th>heure</th>
+                <th>nom call1</th>
+                <th>ID</th>
+                <th>nom Agence</th>
+                <th>Nom responsable</th>
+                <th>Fixe</th>
+                <th>Mobile</th>
+                <th>Email</th>
+                <th>CP</th>
+                <th>Pack</th>
+                <th>Total</th>
+                <th>note</th>
+                <th style="background:#FFEE00;">Action</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for r in rappels %}
+        {% set _m = (r.motif_rappel or '')|trim %}{% set _n = (r.notes or '')|trim %}{% set _c = (r.commentaire_call1 or '')|trim %}
+        {% set _parts = [] %}
+        {% if _m %}{% set _ = _parts.append(_m) %}{% endif %}
+        {% if _n and _n not in _m %}{% set _ = _parts.append(_n) %}{% endif %}
+        {% if _c and _c not in _m and _c not in _n %}{% set _ = _parts.append(_c) %}{% endif %}
+        {% set commentaires = _parts|join(' · ') %}
+        {% set commentaires_tout = commentaires ~ (' ‖ Avant — ' ~ (r.historique|join(' ‖ ')) if r.historique else '') %}
+        <tr class="row-data" data-date="{{ r.rappel_at[:10] if r.rappel_at else '' }}">
+            <td class="td-rappel">
+                {% if r.rappel_at %}{{ r.rappel_at[8:10] }}/{{ r.rappel_at[5:7] }}/{{ r.rappel_at[:4] }}{% endif %}
+            </td>
+            <td style="font-weight:700;">
+                {% if r.rappel_at and r.rappel_at|length > 10 %}{{ r.rappel_at[11:16] }}{% endif %}
+            </td>
+            <td>{{ r.call1_nom or '' }}</td>
+            <td style="text-align:center;color:#888;">{{ r.prospect_id }}</td>
+            <td style="font-weight:700;">
+                <form method="post" action="/call1/prendre-rappel" style="display:inline;margin:0;">
+                    <input type="hidden" name="cp_id" value="{{ r.cp_id }}">
+                    <button type="submit" title="Ouvrir la fiche Call1"
+                            style="background:none;border:none;padding:0;margin:0;font:inherit;font-weight:700;color:#185FA5;text-decoration:underline;cursor:pointer;text-align:left;">{{ r.nom_agence }}</button>
+                </form>
+            </td>
+            <td>{{ ((r.prenom_contact or '') ~ ' ' ~ (r.nom_contact or '')) | trim }}</td>
+            <td>
+                {% set fixe = r.profil_tel_fixe or r.telephone %}
+                {% if fixe %}<a href="tel:{{ fixe }}" style="color:#185FA5;text-decoration:none;">{{ fixe }}</a>{% endif %}
+            </td>
+            <td>
+                {% if r.profil_tel_mobile %}<a href="tel:{{ r.profil_tel_mobile }}" style="color:#185FA5;text-decoration:none;">{{ r.profil_tel_mobile }}</a>{% endif %}
+            </td>
+            <td>
+                {% if r.email %}<a href="mailto:{{ r.email }}" style="color:#185FA5;text-decoration:none;">{{ r.email }}</a>{% endif %}
+            </td>
+            <td style="text-align:center;">{{ r.code_postal or '' }}</td>
+            <td>{{ r.pack_commande or '' }}</td>
+            <td style="font-weight:700;color:#1D9E75;">{% if r.prix_final %}{{ r.prix_final }}€{% endif %}</td>
+            <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;" title="{{ commentaires_tout }}">{{ commentaires }}</td>
+            <td class="td-btn">
+                <a href="/call2/prod?selected_id={{ r.cp_id }}"
+                   style="padding:2px 8px;background:#EF9F27;color:#fff;border-radius:3px;
+                          font-size:10px;font-weight:700;text-decoration:none;">▶ Traiter</a>
+            </td>
+        </tr>
+        <tr class="row-note">
+            <td colspan="14" style="padding-left:12px;">Note : {{ commentaires }}{% if r.historique %}<br><span style="color:#666;"><i>Avant :</i>{% for x in r.historique %}<br>{{ x }}{% endfor %}</span>{% endif %}</td>
+        </tr>
+        <tr class="row-sep"><td colspan="14"></td></tr>
+        {% else %}
+        <tr>
+            <td colspan="14" style="padding:20px;text-align:center;color:#888;">Aucun rappel en attente</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+<script>
+function _iso(d){const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate());}
+function rapJour(n){const d=new Date();d.setDate(d.getDate()+n);const v=_iso(d);
+    document.getElementById('f-du').value=v;document.getElementById('f-au').value=v;filtrerRappels();}
+function filtrerRappels(){
+    const du=document.getElementById('f-du').value, au=document.getElementById('f-au').value;
+    let n=0, tot=0;
+    document.querySelectorAll('tr.row-data').forEach(tr=>{
+        tot++;
+        const dt=tr.getAttribute('data-date')||'';
+        let ok=true;
+        if(du||au){ ok = dt!=='' && (!du||dt>=du) && (!au||dt<=au); }
+        const note=tr.nextElementSibling, sep=note?note.nextElementSibling:null;
+        [tr,note,sep].forEach(e=>{ if(e) e.style.display = ok ? '' : 'none'; });
+        if(ok) n++;
+    });
+    document.getElementById('f-compte').textContent = (du||au) ? (n+' rappel(s) sur '+tot) : '';
+}
+function viderFiltresRappels(){document.getElementById('f-du').value='';document.getElementById('f-au').value='';filtrerRappels();}
+</script>
+{% endblock %}

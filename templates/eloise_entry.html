@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Éloïse — Mon espace</title>
+<style>
+  :root{--accent:#e94560;--bg:#f4f6fb;--card:#fff;--text:#1a1a2e;--muted:#888;--border:#e8eaf0}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'Segoe UI',sans-serif;min-height:100vh;padding:0 0 40px}
+
+  .header{background:linear-gradient(135deg,#e94560,#ff6b35);padding:52px 20px 62px;text-align:center;color:#fff}
+  .header .icon-circle{width:72px;height:72px;background:rgba(255,255,255,0.25);
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    margin:0 auto 16px;font-size:32px}
+  .header h1{font-size:26px;font-weight:700;margin-bottom:6px}
+  .header p{font-size:13px;opacity:0.85;line-height:1.5;max-width:300px;margin:0 auto}
+
+  .wrap{max-width:420px;margin:-28px auto 0;padding:0 16px}
+
+  .card{background:var(--card);border-radius:20px;padding:24px;margin-bottom:14px;
+    box-shadow:0 2px 12px rgba(0,0,0,0.06)}
+
+  .form-group{margin-bottom:14px}
+  label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  input[type=tel]{width:100%;padding:13px;background:#f4f6fb;
+    border:1.5px solid var(--border);border-radius:12px;color:var(--text);font-size:15px;outline:none}
+  input:focus{border-color:var(--accent)}
+  .btn-primary{width:100%;padding:14px;background:linear-gradient(135deg,var(--accent),#ff6b35);
+    color:#fff;border:none;border-radius:14px;font-size:15px;font-weight:700;cursor:pointer;margin-top:4px}
+  .msg-error{padding:12px;border-radius:10px;background:#fdf2f4;color:#c0392b;
+    font-size:13px;margin-bottom:14px;border:1px solid #f5b7c0}
+  .hint{text-align:center;font-size:12px;color:var(--muted);margin-top:16px;line-height:1.5}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="icon-circle">📞</div>
+  <h1>Éloïse</h1>
+  <p>Éloïse, le répondeur IA qui améliore la satisfaction de vos clients... et votre chiffre d'affaires.</p>
+</div>
+
+<div class="wrap">
+  {% if msg %}<div class="msg-error">{{ msg }}</div>{% endif %}
+  <div class="card">
+    <form method="POST" action="/eloise/app/goto">
+      <div class="form-group">
+        <label>Votre numéro de téléphone</label>
+        <input type="tel" name="telephone" placeholder="+32 4XX XX XX XX" required autofocus inputmode="tel">
+      </div>
+      <button type="submit" class="btn-primary">Continuer</button>
+    </form>
+  </div>
+  <p class="hint">Première visite ? Entrez votre numéro pour créer votre espace.<br>Déjà inscrit ? Votre code PIN vous sera demandé.</p>
+</div>
+
+</body>
+</html>

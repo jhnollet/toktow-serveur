@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Facture {{ facture.num_facture }} — {{ centre.nom_societe }}</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 13px; color: #1a1a2e; background: #f0f0f0; }
+
+.page {
+  max-width: 800px; margin: 30px auto; background: #fff;
+  padding: 48px 52px; box-shadow: 0 4px 24px rgba(0,0,0,.12);
+}
+
+/* ── Bouton impression (masqué à l'impression) ── */
+.print-bar {
+  max-width: 800px; margin: 0 auto 12px;
+  display: flex; gap: 10px; align-items: center; justify-content: flex-end;
+}
+.btn-print {
+  padding: 10px 22px; background: linear-gradient(135deg,#1a1a2e,#2d2d5e);
+  color: #fff; border: none; border-radius: 7px; font-size: 13px; font-weight: 700;
+  cursor: pointer; display: flex; align-items: center; gap: 8px;
+}
+.btn-back {
+  padding: 10px 16px; background: #f0f0f0; color: #555;
+  border: 1px solid #ccc; border-radius: 7px; font-size: 13px; cursor: pointer;
+  text-decoration: none;
+}
+
+/* ── Header facture ── */
+.fact-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 36px; padding-bottom: 24px; border-bottom: 2px solid #e0e0e0; }
+.fact-logo-zone { display: flex; flex-direction: column; gap: 6px; }
+.fact-logo { font-size: 22px; font-weight: 900; color: #1a1a2e; letter-spacing: -.5px; max-width: 320px; line-height: 1.2; }
+.fact-logo-sub { font-size: 11px; color: #888; }
+.fact-num-zone { text-align: right; }
+.fact-num { font-size: 22px; font-weight: 800; color: #1a1a2e; }
+.fact-date { font-size: 12px; color: #888; margin-top: 4px; }
+.fact-statut-emise { display: inline-block; margin-top: 8px; padding: 3px 12px; background: #fff3cd; color: #856404; border-radius: 12px; font-size: 11px; font-weight: 700; border: 1px solid #ffc107; }
+.fact-statut-payee { display: inline-block; margin-top: 8px; padding: 3px 12px; background: #d4edda; color: #155724; border-radius: 12px; font-size: 11px; font-weight: 700; border: 1px solid #28a745; }
+
+/* ── Parties (émetteur / destinataire) ── */
+.parties { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-bottom: 32px; }
+.partie-box { background: #f8f9fa; border-radius: 8px; padding: 16px 20px; }
+.partie-label { font-size: 10px; text-transform: uppercase; color: #888; font-weight: 700; letter-spacing: .5px; margin-bottom: 10px; }
+.partie-nom { font-size: 15px; font-weight: 800; color: #1a1a2e; margin-bottom: 4px; }
+.partie-ligne { font-size: 12px; color: #555; line-height: 1.7; }
+
+/* ── Tableau récap lots ── */
+.section-titre { font-size: 11px; text-transform: uppercase; color: #888; font-weight: 700; letter-spacing: .5px; margin-bottom: 10px; margin-top: 28px; }
+.lots-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+.lots-table th { background: #1a1a2e; color: #fff; padding: 9px 14px; font-size: 10px; text-transform: uppercase; text-align: left; }
+.lots-table th.r { text-align: right; }
+.lots-table td { padding: 9px 14px; border-bottom: 1px solid #eee; font-size: 12px; }
+.lots-table td.r { text-align: right; font-weight: 700; }
+.lots-table .niv-elite     { color: #155724; font-weight: 700; }
+.lots-table .niv-expert    { color: #5a2d82; font-weight: 700; }
+.lots-table .niv-performant{ color: #0056b3; font-weight: 700; }
+.lots-table .niv-standard  { color: #856404; font-weight: 700; }
+.lots-table .niv-multi     { color: #1a1a2e; font-weight: 700; }
+
+/* ── Total ── */
+.total-band { background: linear-gradient(135deg,#1a1a2e,#2d2d5e); color: #fff; border-radius: 8px; padding: 16px 22px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; }
+.total-label { font-size: 13px; font-weight: 700; }
+.total-amount { font-size: 32px; font-weight: 900; font-variant-numeric: tabular-nums; }
+
+/* ── Tableau RDVs ── */
+.rdv-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.rdv-table th { background: #f0f0f0; padding: 7px 10px; text-align: left; color: #888; font-size: 10px; text-transform: uppercase; border-bottom: 2px solid #ddd; }
+.rdv-table td { padding: 7px 10px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+.rdv-table tr:last-child td { border-bottom: none; }
+.badge-v { background: #d4edda; color: #155724; padding: 1px 7px; border-radius: 8px; font-weight: 700; font-size: 10px; }
+.badge-r { background: #f8d7da; color: #721c24; padding: 1px 7px; border-radius: 8px; font-weight: 700; font-size: 10px; }
+
+/* ── Pied ── */
+.fact-footer { margin-top: 36px; padding-top: 20px; border-top: 1px solid #eee; font-size: 11px; color: #888; display: flex; justify-content: space-between; align-items: flex-end; }
+.fact-footer .cond { line-height: 1.8; }
+.fact-footer .ref { text-align: right; font-size: 10px; }
+
+/* ── Impression ── */
+@media print {
+  body { background: #fff; }
+  .print-bar { display: none !important; }
+  .page { box-shadow: none; margin: 0; padding: 28px 32px; max-width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<div class="print-bar">
+  <a href="/partenaire/facturation" class="btn-back">← Retour</a>
+  <button class="btn-print" onclick="window.print()">🖨️ Imprimer / Télécharger PDF</button>
+</div>
+
+<div class="page">
+
+  <!-- ── Header ── -->
+  <div class="fact-header">
+    <div class="fact-logo-zone">
+      <div class="fact-logo">{{ centre.nom_societe }}</div>
+      <div class="fact-logo-sub">{{ centre.prenom_responsable }} {{ centre.nom_responsable }}</div>
+      <div class="fact-logo-sub" style="margin-top:2px;">{{ centre.email }} &nbsp;|&nbsp; {{ centre.telephone }}</div>
+      {% if centre.adresse_rue %}<div class="fact-logo-sub">{{ centre.adresse_rue }}{% if centre.adresse_cp or centre.adresse_ville %}, {{ centre.adresse_cp }} {{ centre.adresse_ville }}{% endif %}</div>{% endif %}
+    </div>
+    <div class="fact-num-zone">
+      <div class="fact-num">{{ facture.num_facture }}</div>
+      <div class="fact-date">Émise le {{ facture.date_emission[8:10] }}/{{ facture.date_emission[5:7] }}/{{ facture.date_emission[:4] }}</div>
+      {% if facture.statut == 'payee' %}
+      <span class="fact-statut-payee">💶 PAYÉE</span>
+      {% else %}
+      <span class="fact-statut-emise">📄 EN ATTENTE DE PAIEMENT</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ── Destinataire uniquement ── -->
+  <div style="margin-bottom:32px;">
+    <div class="partie-box" style="max-width:320px;">
+      <div class="partie-label">Facture adressée à</div>
+      <div class="partie-nom">MERCURE &amp; CO</div>
+      <div class="partie-ligne">
+        Anvers, Belgique<br>
+        TVA : BE 524 352 306<br>
+        +32 472 291 150 &nbsp;|&nbsp; contact@hellostar.be<br>
+        www.hellostar.be
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Récap lots ── -->
+  <div class="section-titre">Détail de la prestation</div>
+  <table class="lots-table">
+    <thead>
+      <tr>
+        <th>Prestation</th>
+        <th>Période</th>
+        <th>Composition</th>
+        <th class="r">Montant</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>
+          {% set niv = facture.niveau %}
+          {% if '+' in niv %}
+          <span class="niv-multi">Lots combinés ({{ facture.nb_vendus + facture.nb_refus }} RDVs)</span>
+          {% elif niv == 'elite' %}<span class="niv-elite">🟩 Lot Élite</span>
+          {% elif niv == 'expert' %}<span class="niv-expert">🟪 Lot Expert</span>
+          {% elif niv == 'performant' %}<span class="niv-performant">🟦 Lot Performant</span>
+          {% else %}<span class="niv-standard">🟨 Lot Standard</span>
+          {% endif %}
+        </td>
+        <td>Semaine du {{ facture.date_emission[8:10] }}/{{ facture.date_emission[5:7] }}/{{ facture.date_emission[:4] }}</td>
+        <td>{{ facture.nb_vendus }} vente{{ 's' if facture.nb_vendus > 1 }} + {{ facture.nb_refus }} refus = {{ facture.nb_vendus + facture.nb_refus }} RDVs</td>
+        <td class="r">{{ facture.montant|int }} €</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- ── Total ── -->
+  <div class="total-band">
+    <div class="total-label">TOTAL À PAYER (MoneyGram)</div>
+    <div class="total-amount">{{ facture.montant|int }} €</div>
+  </div>
+
+  <!-- ── Liste RDVs ── -->
+  <div class="section-titre">Liste des {{ rdvs|length }} RDVs inclus</div>
+  <table class="rdv-table">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Date RDV</th>
+        <th>Prospect / Société</th>
+        <th>Agent</th>
+        <th>Résultat</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in rdvs %}
+    <tr>
+      <td style="color:#aaa;">{{ loop.index }}</td>
+      <td>{{ r.date_rdv[8:10] }}/{{ r.date_rdv[5:7] }}/{{ r.date_rdv[:4] }}
+          <span style="color:#aaa;font-size:10px;"> {{ r.heure_rdv }}</span></td>
+      <td><strong>{{ r.nom_societe_prospect or '—' }}</strong>
+          <span style="color:#888;"> {{ r.prenom_contact or '' }} {{ r.nom_contact or '' }}</span></td>
+      <td style="color:#555;">{{ r.agent_nom or '—' }}</td>
+      <td>{% if r.vente_ok %}<span class="badge-v">✅ Vendu</span>{% else %}<span class="badge-r">✗ Refus</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <!-- ── Pied ── -->
+  <div class="fact-footer">
+    <div class="cond">
+      <strong>Conditions de paiement</strong><br>
+      Paiement comptant à la réception.
+    </div>
+    <div class="ref">
+      Facture générée via TOKTOW<br>
+      {{ facture.date_emission }}
+    </div>
+  </div>
+
+  <!-- ── Mentions légales émetteur en pied ── -->
+  <div style="margin-top:18px;padding-top:14px;border-top:1px dashed #ddd;font-size:10px;color:#aaa;text-align:center;line-height:1.9;">
+    <strong style="color:#888;">{{ centre.nom_societe }}</strong>
+    {% if centre.adresse_rue %} — {{ centre.adresse_rue }}{% endif %}
+    {% if centre.adresse_cp or centre.adresse_ville %} {{ centre.adresse_cp }} {{ centre.adresse_ville }}{% endif %}
+    {% if centre.pays %} — {{ centre.pays }}{% endif %}
+    {% if centre.num_tva %} &nbsp;|&nbsp; TVA : {{ centre.num_tva }}{% endif %}
+    {% if centre.num_rc %} &nbsp;|&nbsp; RC : {{ centre.num_rc }}{% endif %}
+    <br>{{ centre.email }} &nbsp;|&nbsp; {{ centre.telephone }}
+  </div>
+
+</div>
+</body>
+</html>
