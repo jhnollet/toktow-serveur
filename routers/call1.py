@@ -16,6 +16,7 @@ templates = Jinja2Templates(directory="templates")
 
 LOCK_MINUTES = 12
 RAPPEL_EXPIRY_MINUTES = 10
+_FILTRE_EN_COURS = {}   # agent -> (fiche ouverte, filtre)
 HEURES_AGENDA = [
     "09:00","09:30","10:00","10:30","11:00","11:30",
     "12:00","12:30","13:00","13:30",
@@ -246,6 +247,15 @@ async def call1_prod(
         is_admin = agent["role"] == "admin"
 
         verrou = _get_agent_verrou(agent["id"], conn)
+
+        # 05/12 user : « la liste Rep saute » → le filtre suit la fiche ouverte, même si une page sans filtre la recharge
+        if verrou:
+            if source in FILTRES_STATUT:
+                _FILTRE_EN_COURS[agent["id"]] = (verrou["cp_id"], source)
+            elif not source:
+                memo = _FILTRE_EN_COURS.get(agent["id"])
+                if memo and memo[0] == verrou["cp_id"]:
+                    return RedirectResponse(url=f"/call1/prod?source={memo[1]}", status_code=303)
 
         # Pas de verrou → auto-charger uniquement en mode campagne (pas RAPPELS ni MES RAPPELS)
         if not verrou and campagne and source not in ('rappels', 'mes_rappels'):
