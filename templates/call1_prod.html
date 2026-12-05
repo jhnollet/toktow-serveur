@@ -65,7 +65,7 @@
  .qual-btns .qbtn-refus{order:1}.qual-btns .qbtn-msg[onclick*="messagerie"]{order:2}.qual-btns .qbtn-rappel{order:3}.qual-btns .qbtn-rdv{order:4}.qual-btns .qbtn-msg[onclick*="ajoute"]{order:5}.qual-btns .qbtn-hors{order:6}.qual-btns .qbtn-visite{order:7}.qual-btns .qbtn-bc{order:8}.qual-btns .qbtn-vendu{order:9;grid-column:1 / -1}
  #ligne6{display:flex;flex-wrap:nowrap;gap:3px;flex:1 1 100%;order:1;width:100%}#ligne6>*{flex:1 1 0;min-width:0!important;width:auto!important}#ligne6 .btn-refresh,#ligne6 a.btn-refresh,#ligne6 .qbtn{min-height:38px!important;padding:2px 1px!important;margin:0!important;font-size:13px!important;white-space:nowrap;overflow:hidden;text-align:center;justify-content:center}#nav-ps-haut{display:contents}
  .qual-btns .qbtn-refus,.qual-btns .qbtn-msg[onclick*="messagerie"]{min-height:96px!important;font-size:19px!important} #nav-ps-haut{display:flex;gap:2px;flex:0 0 auto;min-width:0!important} #nav-ps-haut .qbtn{width:63px;min-width:63px;min-height:34px;font-size:20px;padding:2px 0;margin:0}
- #fiche-rep-bandeau{display:none!important} .fiche-header .fiche-agence{display:none!important} .fiche-body-cols{display:none!important} /* 19/11 user : contact, telephones, notes, envoi lien caches sur portable */
+ #fiche-rep-bandeau{display:none!important} .fiche-body-cols{display:none!important} /* 19/11 user : contact, telephones, notes, envoi lien caches sur portable */
  .compteurs-bar{flex-wrap:wrap;gap:4px;padding:3px 4px!important;align-items:center}.compteurs-bar .compteur{display:none!important}.compteurs-bar #prdv{order:-1;flex:1 1 100%;max-width:none;width:100%;text-align:center}.compteurs-bar .btn-refresh,.compteurs-bar #ligne-rappels{order:1}.compteurs-bar .btn-refresh{min-height:34px!important;padding:3px 8px!important;font-size:12px!important;white-space:nowrap}.c1-search-wrap{flex:1 1 100%;order:9}.compteurs-bar .btn-refresh{min-height:40px} }</style>
 <style>.c1-layout{height:calc(100vh - 28px - 52px - 70px - var(--mabar,0px))!important}
 @media (min-width:901px){ #moteur-appel{display:none!important}} /* 19/11 user : la barre Appeler ne marche que sur portable, cachee sur ordi */</style>
@@ -304,11 +304,6 @@ var ok=on&&last!==cp&&qr;
 /* 18/11 diagnostic : texte gris au-dessus du bouton */
 if(ok){try{localStorage.setItem('ma_dernier_cp',cp);}catch(x){}setTimeout(function(){window.location.href=a.href;},700);}})();</script>
         <div style="height:70px"></div>
-        {% endif %}
-        {% if fiche_suivante %}{# 19/11 user : apercu de la fiche suivante #}
-        <div id="fiche-suivante-apercu" data-next="{{ apercu_cp_id }}" style="margin:4px 4px 4px;padding:6px 10px;border:1px dashed #185FA5;border-radius:8px;background:#f3f8ff;font-size:13px;line-height:1.35;color:#123">
-            <div>{{ activite_suivante or "—" }}{% if fiche_suivante.ville %} · {{ fiche_suivante.ville }}{% endif %}{% if fiche_suivante.google_rating %} · ⭐ {{ fiche_suivante.google_rating }} ({{ fiche_suivante.review_count or 0 }}){% endif %}{% if fiche_suivante.telephone %} · 📞 …{{ (fiche_suivante.telephone | replace(' ', ''))[-4:] }}{% endif %}</div>
-        </div>
         {% endif %}
         <div class="qual-btns">
             {# 14/10 user : bouton Nrp retiré #}
