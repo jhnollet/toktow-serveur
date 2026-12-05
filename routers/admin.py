@@ -525,7 +525,7 @@ async def sauvegarder_config(
     form = await request.form()
     keys = [
         "fiches_par_jour", "smtp_host", "smtp_port", "smtp_ssl", "smtp_user",
-        "smtp_password", "smtp_from", "smtp_from_name",
+        "smtp_from", "smtp_from_name",
         "script_call1_fr", "script_call1_es"
     ]
     with get_db_ctx() as conn:

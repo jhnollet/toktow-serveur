@@ -2,7 +2,7 @@ from fastapi import APIRouter, Request, Depends, Form, Query, UploadFile, File
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, FileResponse, Response
 from fastapi.templating import Jinja2Templates
 from auth import require_role, hash_password
-from database import get_db_ctx
+from database import get_db_ctx, smtp_password
 from logger import log_action, get_ip
 from datetime import datetime, timedelta, date as date_cls
 import re, os, shutil, secrets, string
@@ -102,7 +102,7 @@ def _send_toktow_email(config: dict, to: str, subject: str, html_body: str):
     port = int(config.get("smtp_port", 465))
     use_ssl = config.get("smtp_ssl", "true").lower() in ("true", "1", "yes")
     user = config.get("smtp_user", "")
-    pwd = config.get("smtp_password", "")
+    pwd = smtp_password()
     from_name = "TOKTOW Partenaires"
     from_addr = user  # Gmail force l'adresse authentifiée
 

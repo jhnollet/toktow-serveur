@@ -464,3 +464,8 @@ CODES_PROMO = [
     {"code": "94ATCYHM", "remise": 75, "description": "5 cartes à 15€"},
     {"code": "ANRAW3WR", "remise": 90, "description": "6 cartes à 15€"},
 ]
+
+
+def smtp_password() -> str:
+    """Mot de passe SMTP : lu dans l environnement (.env), jamais dans la base."""
+    return os.environ.get("SMTP_PASSWORD", "")

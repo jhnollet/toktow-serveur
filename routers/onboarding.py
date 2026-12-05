@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request, Form, UploadFile, File
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
-from database import get_db_ctx
+from database import get_db_ctx, smtp_password
 import secrets, os, json, shutil
 from datetime import datetime
 
@@ -151,7 +151,7 @@ def _send_onboarding_email(cfg: dict, email: str, prenom: str, nom: str,
     port     = int(cfg.get("smtp_port", 465))
     use_ssl  = cfg.get("smtp_ssl", "true").lower() in ("true", "1", "yes")
     user     = cfg.get("smtp_user", "")
-    pwd      = cfg.get("smtp_password", "")
+    pwd      = smtp_password()
 
     full_html = (
         '<!DOCTYPE html><html><head><meta charset="utf-8">'
@@ -195,7 +195,7 @@ def _send_admin_notification(cfg, tok, nom_societe, tel_agence, tel_agence_2, ad
     port    = int(cfg.get("smtp_port", 465))
     use_ssl = cfg.get("smtp_ssl", "true").lower() in ("true", "1", "yes")
     user    = cfg.get("smtp_user", "")
-    pwd     = cfg.get("smtp_password", "")
+    pwd     = smtp_password()
 
     prenom  = tok["prenom_contact"]
     nom     = tok["nom_contact"]

@@ -354,8 +354,8 @@ if (sessionStorage.getItem('gestion_scroll') !== null) {
             </div>
             <div class="field-row">
                 <label>Mot de passe SMTP</label>
-                <input type="password" name="smtp_password" value="{{ config.smtp_password or '' }}"
-                       placeholder="Mot de passe IONOS">
+                <input type="password" value="" disabled
+                       placeholder="Géré sur le serveur (fichier .env), plus dans la base">
             </div>
             <div class="field-row">
                 <label>Email expéditeur</label>

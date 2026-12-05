@@ -10,7 +10,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 
 from eloise_db import get_eloise_db
-from database import get_db_ctx   # pour lire la config SMTP de toktow
+from database import get_db_ctx, smtp_password   # pour lire la config SMTP de toktow
 from apns_eloise import send_apns_to_commerce
 
 router = APIRouter(prefix="/eloise")
@@ -41,7 +41,9 @@ def _get_smtp():
         "('smtp_host','smtp_port','smtp_user','smtp_password','smtp_from','smtp_from_name','smtp_ssl')"
     ).fetchall()
     conn.close()
-    return {r["cle"]: r["valeur"] for r in rows}
+    cfg = {r["cle"]: r["valeur"] for r in rows}
+    cfg["smtp_password"] = smtp_password()
+    return cfg
 
 def _send_email(to: str, subject: str, body_html: str, attachment_path: str = None):
     cfg = _get_smtp()

@@ -5,7 +5,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from datetime import date, datetime, timedelta
 from auth import get_current_agent, require_role
-from database import get_db_ctx, PACKS, CODES_PROMO
+from database import get_db_ctx, PACKS, CODES_PROMO, smtp_password
 from logger import log_action, get_ip
 import smtplib
 from email.mime.text import MIMEText
@@ -392,6 +392,11 @@ async def call1_prod(
                     precedente_possible = _voisin_filtre(conn, campagne["id"], source, fiche["cp_id"], "prec") is not None
                     filtre_total = conn.execute("SELECT COUNT(*) c FROM campagne_prospects WHERE campagne_id=? AND statut_actuel=?", (campagne["id"], source)).fetchone()["c"]
                     filtre_restantes = conn.execute("SELECT COUNT(*) c FROM campagne_prospects WHERE campagne_id=? AND statut_actuel=? AND id>=?", (campagne["id"], source, fiche["cp_id"])).fetchone()["c"]
+                    if source == "messagerie":
+                        filtre_restantes = conn.execute(f"""SELECT COUNT(*) c FROM campagne_prospects cp
+                            WHERE cp.campagne_id=? AND cp.statut_actuel='messagerie' AND ({DERNIER_APPEL}, cp.id) >=
+                                  (SELECT {DERNIER_APPEL}, cp.id FROM campagne_prospects cp WHERE cp.id=?)""",
+                            (campagne["id"], fiche["cp_id"])).fetchone()["c"]
                 else:
                     suivante_possible = _get_next_cp_id(agent["id"], campagne["id"], conn) is not None
                     # 19/11 user : compteur « Reste X / Y » aussi dans la file generale (meme comptage que le chiffre de la campagne)
@@ -563,6 +568,9 @@ async def prendre_par_statut(
                       AND cp.id NOT IN (SELECT cp_id FROM verrous)
                     ORDER BY cp.id ASC LIMIT 1
                 """, (campagne["id"], statut)).fetchone()
+            if statut == 'messagerie':   # 05/12 : l'onglet ouvre toujours la plus anciennement appelée
+                nid = _plus_ancien_repondeur(conn, campagne["id"])
+                row = {"id": nid} if nid else None
             redirect_source = statut
 
         if not row:
@@ -636,6 +644,19 @@ def _label_activite(v):
 templates.env.filters["activite_label"] = _label_activite
 
 
+DERNIER_APPEL = "COALESCE((SELECT MAX(date_appel) FROM appels WHERE campagne_prospect_id=cp.id),'')"
+
+
+def _plus_ancien_repondeur(conn, campagne_id, sauf=0):
+    r = conn.execute(f"""
+        SELECT cp.id FROM campagne_prospects cp
+        WHERE cp.campagne_id=? AND cp.statut_actuel='messagerie' AND cp.id<>?
+          AND cp.id NOT IN (SELECT cp_id FROM verrous)
+        ORDER BY {DERNIER_APPEL} ASC, cp.id ASC LIMIT 1
+    """, (campagne_id, sauf)).fetchone()
+    return r["id"] if r else None
+
+
 def _voisin_filtre(conn, campagne_id, statut, cp_id, sens):
     """10/11 user : navigation LINÉAIRE dans un filtre (ordre fixe = id), sans tourner en rond.
     sens='suiv' → fiche d'id juste supérieur ; sens='prec' → id juste inférieur. None = bout de liste."""
@@ -643,6 +664,15 @@ def _voisin_filtre(conn, campagne_id, statut, cp_id, sens):
         op, ordre = ">", "ASC"
     else:
         op, ordre = "<", "DESC"
+    if statut == "messagerie":   # 05/12 user : Répondeur = la plus anciennement appelée en premier
+        r = conn.execute(f"""
+            SELECT cp.id FROM campagne_prospects cp
+            WHERE cp.campagne_id=? AND cp.statut_actuel=? AND ({DERNIER_APPEL}, cp.id) {op}
+                  (SELECT {DERNIER_APPEL}, cp.id FROM campagne_prospects cp WHERE cp.id=?)
+              AND cp.id NOT IN (SELECT cp_id FROM verrous)
+            ORDER BY {DERNIER_APPEL} {ordre}, cp.id {ordre} LIMIT 1
+        """, (campagne_id, statut, cp_id)).fetchone()
+        return r["id"] if r else None
     r = conn.execute(f"""
         SELECT cp.id FROM campagne_prospects cp
         WHERE cp.campagne_id=? AND cp.statut_actuel=? AND cp.id {op} ?
@@ -793,17 +823,8 @@ async def prendre_messagerie(
         conn.execute("DELETE FROM verrous WHERE agent_id=?", (agent["id"],))
         _cleanup_locks(conn)
 
-        row = conn.execute("""
-            SELECT cp.id FROM campagne_prospects cp
-            LEFT JOIN appels a ON a.id = (
-                SELECT MAX(id) FROM appels WHERE campagne_prospect_id=cp.id
-            )
-            WHERE cp.campagne_id = ?
-              AND cp.statut_actuel = 'messagerie'
-              AND cp.id NOT IN (SELECT cp_id FROM verrous)
-            ORDER BY cp.id ASC
-            LIMIT 1
-        """, (campagne["id"],)).fetchone()
+        nid = _plus_ancien_repondeur(conn, campagne["id"])
+        row = {"id": nid} if nid else None
 
         if not row:
             return RedirectResponse(url="/call1/prod?source=messagerie", status_code=303)
@@ -923,6 +944,11 @@ async def qualifier_fiche(
 
         agent_rappel_id = agent["id"] if statut == "rappeler" else None
 
+        voisine_rep = None
+        if source == "messagerie":
+            _cleanup_locks(conn)
+            voisine_rep = _voisin_filtre(conn, cp["campagne_id"], source, cp_id, "suiv")
+
         conn.execute("""
             INSERT INTO appels (
                 prospect_id, campagne_prospect_id, agent_id, statut, notes,
@@ -982,7 +1008,11 @@ async def qualifier_fiche(
         campagne_next = get_active_campagne(agent["id"], conn, is_admin=(agent["role"] == "admin"))
         if campagne_next:
             _cleanup_locks(conn)
-            if source in FILTRES_STATUT:
+            if source == "messagerie":
+                next_cp_id = voisine_rep if cp["campagne_id"] == campagne_next["id"] else None
+                if not next_cp_id:
+                    next_cp_id = _plus_ancien_repondeur(conn, campagne_next["id"], sauf=cp_id)
+            elif source in FILTRES_STATUT:
                 # la fiche qualifiée quitte le filtre : on prend la suivante, sinon la précédente (la plus proche)
                 next_cp_id = _voisin_filtre(conn, campagne_next["id"], source, cp_id, "suiv")
                 if not next_cp_id and statut != source:   # 19/11 : si la fiche RESTE dans le filtre (ex. Rep dans la liste Rep), pas de retour en arriere = fin de liste (sinon ping-pong entre les 2 dernieres fiches)
@@ -2348,7 +2378,7 @@ def _send_email(config: dict, to: str, subject: str, body: str, slogan: str = "L
     port = int(config.get("smtp_port", 465))
     use_ssl = config.get("smtp_ssl", "true").lower() in ("true", "1", "yes")
     user = config.get("smtp_user", "")
-    pwd = config.get("smtp_password", "")
+    pwd = smtp_password()
     from_name = config.get("smtp_from_name", "HelloPass")
     from_addr = config.get("smtp_from", user)
 
