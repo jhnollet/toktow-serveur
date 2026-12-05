@@ -402,10 +402,10 @@ async def call1_prod(
                     precedente_possible = _voisin_filtre(conn, campagne["id"], source, fiche["cp_id"], "prec") is not None
                     filtre_total = conn.execute("SELECT COUNT(*) c FROM campagne_prospects WHERE campagne_id=? AND statut_actuel=?", (campagne["id"], source)).fetchone()["c"]
                     filtre_restantes = conn.execute("SELECT COUNT(*) c FROM campagne_prospects WHERE campagne_id=? AND statut_actuel=? AND id>=?", (campagne["id"], source, fiche["cp_id"])).fetchone()["c"]
-                    if source == "messagerie":
+                    if source == "messagerie":   # 05/12 : reste = pas encore rappelées aujourd'hui (+ la fiche ouverte)
                         filtre_restantes = conn.execute(f"""SELECT COUNT(*) c FROM campagne_prospects cp
-                            WHERE cp.campagne_id=? AND cp.statut_actuel='messagerie' AND ({DERNIER_APPEL}, cp.id) >=
-                                  (SELECT {DERNIER_APPEL}, cp.id FROM campagne_prospects cp WHERE cp.id=?)""",
+                            WHERE cp.campagne_id=? AND cp.statut_actuel='messagerie'
+                              AND (substr({DERNIER_APPEL},1,10) < date('now') OR cp.id=?)""",
                             (campagne["id"], fiche["cp_id"])).fetchone()["c"]
                 else:
                     suivante_possible = _get_next_cp_id(agent["id"], campagne["id"], conn) is not None
